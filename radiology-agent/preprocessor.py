@@ -1,21 +1,31 @@
+"""Optional X-ray preprocessing (edge detection). Saves the result to a file."""
+
+import argparse
+from pathlib import Path
+
 import cv2
 
-def preprocess_xray(image_path):
-    # Load the image
-    image = cv2.imread(image_path)
 
-    # Convert to grayscale
-    gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+def preprocess_xray(image_path: str | Path):
+    image = cv2.imread(str(image_path))
+    if image is None:
+        raise ValueError(f"Could not read image: {image_path}")
 
-    # Apply Gaussian blur
-    blurred_image = cv2.GaussianBlur(gray_image, (5, 5), 0)
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    return cv2.Canny(blurred, 100, 200)
 
-    # Perform edge detection using Canny
-    edges = cv2.Canny(blurred_image, 100, 200)
 
-    return edges
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("image", type=Path)
+    parser.add_argument("--out", type=Path, default=Path("edges.png"))
+    args = parser.parse_args()
 
-image_path = r"/mnt/c/Users/abdallah/AI-hospital-multi-agent-system/images.jfif"
-edges = preprocess_xray(image_path)
-cv2.imshow("Edges", edges)
-cv2.waitKey(0)
+    edges = preprocess_xray(args.image)
+    cv2.imwrite(str(args.out), edges)
+    print(f"Saved: {args.out}")
+
+
+if __name__ == "__main__":
+    main()
