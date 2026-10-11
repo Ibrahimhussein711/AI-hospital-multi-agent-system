@@ -13,6 +13,7 @@ def main() -> None:
     parser.add_argument("--no-ollama", dest="use_ollama", action="store_false", help="Disable Ollama and use deterministic fallback; mainly for offline tests")
     parser.add_argument("--require-ollama", action="store_true", help="Fail if Ollama is not successfully used; implies --ollama")
     parser.add_argument("--show-model-status", action="store_true", help="Print model execution status to stderr")
+    parser.add_argument("--output", "-o", help="Write the validated JSON result to this file")
     parser.set_defaults(use_ollama=True)
     args = parser.parse_args()
     case = DEFAULT_CASE if not args.input else json.loads(Path(args.input).read_text(encoding="utf-8"))
@@ -24,7 +25,10 @@ def main() -> None:
     if args.require_ollama and not agent.last_model_status.model_succeeded:
         print(f"Ollama was required but not successfully used: {status}", file=sys.stderr)
         raise SystemExit(2)
-    print(result.model_dump_json(indent=2))
+    output_json = result.model_dump_json(indent=2)
+    if args.output:
+        Path(args.output).write_text(output_json + "\n", encoding="utf-8")
+    print(output_json)
 
 if __name__ == "__main__":
     main()

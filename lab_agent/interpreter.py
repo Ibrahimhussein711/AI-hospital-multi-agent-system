@@ -134,7 +134,7 @@ def _parse_finding(item: Any, lenient: bool = False, warnings: list[str] | None 
         bad("finding objects require non-empty test_name and significance")
         return None
     severity = item.get("severity")
-    if severity is not None and severity not in {"slight", "mild", "moderate", "marked", "undetermined"}:
+    if severity is not None and severity not in {"slight", "mild", "moderate", "severe", "critical", "marked", "not_applicable", "undetermined"}:
         bad("severity must be slight, mild, moderate, marked, or undetermined")
         severity = None  # severity is owned by the deterministic layer anyway
     finding = item.get("finding")
@@ -318,7 +318,7 @@ def parse_structured_response(raw: Any, lenient: bool = False) -> StructuredInte
 
 _RESPONSE_SKELETON = (
     '{"interpretation":"short text","possible_significance":[{"test_name":"<exact supplied test name>",'
-    '"significance":"short text","severity":"slight|mild|moderate|marked|undetermined","finding":"standard finding name",'
+    '"significance":"short text","severity":"slight|mild|moderate|severe|critical|undetermined","finding":"standard finding name",'
     '"context_required":false,"missing_context":[],"confidence":"high|moderate|low"}],'
     '"clinical_patterns":[],"clinical_findings":[],"missing_context":[],"confidence":0.5}'
 )
@@ -349,7 +349,7 @@ class OllamaInterpreter:
                 "interpretation": {"type": "string"},
                 "possible_significance": {"type": "array", "items": {"type": "object", "properties": {
                     "test_name": {"type": "string"}, "significance": {"type": "string"},
-                    "severity": {"type": "string", "enum": ["slight", "mild", "moderate", "marked", "undetermined"]},
+                    "severity": {"type": "string", "enum": ["slight", "mild", "moderate", "severe", "critical", "marked", "not_applicable", "undetermined"]},
                     "finding": {"type": "string"}, "context_required": {"type": "boolean"},
                     "missing_context": {"type": "array", "items": {"type": "string"}}, "confidence": {"type": "string", "enum": ["high", "moderate", "low"]}
                 }, "required": ["test_name", "significance", "severity", "finding", "context_required", "missing_context", "confidence"], "additionalProperties": False}},
@@ -362,6 +362,7 @@ class OllamaInterpreter:
             "additionalProperties": False,
         }
         system = ("You are a cautious laboratory interpretation component. Return JSON only. Analyze only supplied laboratory data and reference ranges. "
+                  "Deterministic software already assigns status, severity, criticality and finding names; you only add concise, test-specific possible significance (cause-oriented, at least one full sentence per abnormal test, no generic filler). "
                   "For each abnormal finding, provide severity conservatively, a concise standard finding name, useful common possible significance, "
                   "context_required and missing_context, and confidence in the interpretation—not disease probability. Analyze supported cross-test patterns. "
                   "Distinguish observed abnormality, possible significance, clinical finding, and diagnosis. Never diagnose from a single result, invent values, "
