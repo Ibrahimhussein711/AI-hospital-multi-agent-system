@@ -1,15 +1,21 @@
 """Run a MedGemma analysis through the local Ollama service."""
 
 import argparse
+import mimetypes
 from pathlib import Path
 
-from model import generate_response
+from agent import RadiologyAgent
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Analyze an X-ray with MedGemma.")
     parser.add_argument("--image", type=Path, help="Path to the image to analyze.")
     parser.add_argument("--prompt", help="Prompt to send to MedGemma.")
+    parser.add_argument(
+        "--modality",
+        default="unspecified",
+        help="Imaging modality (for example: x-ray, CT, or MRI).",
+    )
     args = parser.parse_args()
 
     image_path = args.image or Path(
@@ -23,11 +29,22 @@ def main() -> None:
         raise SystemExit("Prompt cannot be empty.")
 
     try:
-        result = generate_response(prompt, image_path=image_path)
-    except (ConnectionError, RuntimeError) as exc:
+        image_bytes = image_path.read_bytes()
+        result = RadiologyAgent().run(
+            {
+                "patient_data": {
+                    "has_imaging": True,
+                    "imaging_modality": args.modality,
+                    "symptoms": prompt,
+                },
+                "image_bytes": image_bytes,
+                "image_content_type": mimetypes.guess_type(image_path.name)[0],
+            }
+        )
+    except (OSError, RuntimeError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
 
-    print(result)
+    print(result.model_dump_json(indent=2))
 
 
 if __name__ == "__main__":

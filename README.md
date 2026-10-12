@@ -1,4 +1,4 @@
-## Run the Radiology Agent on Windows
+## Run the Radiology Agent
 
 The project runs MedGemma locally through [Ollama](https://ollama.com/download). Run the commands below from the repository root in PowerShell.
 
@@ -18,10 +18,12 @@ ollama --version
 
 ### 2. Configure the project
 
-Create the local settings file from the example. The application reads `DEFAULT_MODEL` and `OLLAMA_HOST` from `.env` in the repository root.
+Create the local settings file from the example. The application reads its
+settings from `.env` in the repository root. The example also configures the
+accepted image MIME types and a 25 MB upload limit.
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item .env.example .env -Force
 ```
 
 Create a virtual environment and install the Python packages:
@@ -55,7 +57,19 @@ Or provide both as command-line arguments (the repository includes `images.jfif`
 .\.venv\Scripts\python.exe .\radiology-agent\main.py --image .\images.jfif --prompt "Describe the visible findings in this image."
 ```
 
-Replace the example image path with the path to your own image. The model defaults to `medgemma1.5:latest`; if you use another model, set its exact Ollama name in `.env` and pull it with `ollama pull <model-name>`.
+Replace the example image path with the path to your own PNG or JPEG image.
+The result is returned as JSON with findings, impression, modality, and a
+confidence score. The model defaults to `medgemma1.5:latest`; if you use another
+model, set its exact Ollama name in `.env` and pull it with `ollama pull <model-name>`.
+
+The `radiology-agent` module also exposes a `RadiologyAgent` that validates an
+image and passes its actual bytes to Ollama. DICOM is not accepted until a DICOM
+decoder/conversion step is configured. The edge-preprocessing utility remains
+available separately:
+
+```powershell
+.\.venv\Scripts\python.exe .\radiology-agent\preprocessor.py .\images.jfif --out .\edges.png
+```
 
 ### Troubleshooting
 
