@@ -5,6 +5,7 @@ from medical_rag.source_verifier import load_verified_sources
 from medical_rag.layout_loader import load_layout_aware_pdf
 from medical_rag.preprocessor import preprocess_pages
 from medical_rag.chunker import chunk_pages
+from medical_rag.content_classifier import classify_medical_chunks
 
 
 def prepare_medical_chunks(
@@ -84,4 +85,4 @@ def prepare_medical_chunks(
                 "document_sha256": source.sha256,
             })
 
-    return all_chunks
+    return classify_medical_chunks(all_chunks)
