@@ -21,7 +21,8 @@ qdrant_storage/
 data/private/
 
 # Medical reference documents and local index
-/data/medical_guidelines/*
-!/data/medical_guidelines/.gitkeep
-!/data/medical_guidelines/manifest.example.json
+# Medical reference documents
+# PDFs and source manifest are tracked in Git.
+
+# Local vector database
 /.rag_qdrant/

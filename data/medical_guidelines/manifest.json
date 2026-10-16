@@ -1,0 +1,28 @@
+{
+    "sources": [
+        {
+            "source_id": "aha-acc-chest-pain-2021",
+            "title": "2021 AHA/ACC Guideline for the Evaluation and Diagnosis of Chest Pain",
+            "organization": "American Heart Association / American College of Cardiology",
+            "source_url": "https://doi.org/10.1161/CIR.0000000000001029",
+            "document_type": "clinical_guideline",
+            "local_filename": "aha_acc_chest_pain_2021.pdf",
+            "publication_date": null,
+            "last_reviewed_date": null,
+            "retrieved_date": "2026-10-16",
+            "version": "2021",
+            "language": "en",
+            "jurisdiction": "US",
+            "clinical_topics": [
+                "chest pain",
+                "acute coronary syndrome",
+                "myocardial infarction",
+                "troponin",
+                "cardiac risk assessment",
+                "emergency medicine"
+            ],
+            "sha256": "d1d135226ec37c3088b695b4d583e6a7a56689cfe438413f325945086b196cfb",
+            "license_note": "Internal academic project; verify publisher terms before redistribution."
+        }
+    ]
+}
