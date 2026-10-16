@@ -55,6 +55,13 @@ NUMBERED_REFERENCE = re.compile(
     r"(?:\s+[A-Z]{1,3})?,",
 )
 
+# Printed journal page references used in
+# table-of-contents entries, e.g. e368, e387.
+TOC_PAGE_REFERENCE = re.compile(
+    r"\be\d{3,4}\b",
+    re.IGNORECASE,
+)
+
 
 # ============================================================
 # Individual Chunk Classification
@@ -71,25 +78,31 @@ def classify_content(text: str) -> ContentType:
         - clinical_recommendation
         - clinical_discussion
 
-    Administrative sections are identified later using
-    page-level context.
+    Administrative sections and continued table-of-contents
+    chunks are refined later using page-level context.
 
-    Never remove clinical evidence based only on
+    Never remove medical evidence based only on
     heuristic classification.
     """
 
     if not isinstance(text, str) or not text.strip():
-        raise ValueError("Content must be non-empty text")
+        raise ValueError(
+            "Content must be non-empty text"
+        )
 
     normalized = " ".join(text.split())
 
-    # Detect structured table of contents.
-    # Avoid treating ordinary medical sentences containing
-    # the word "contents" as a table of contents.
+    # --------------------------------------------------------
+    # Rule 1: Detect structured table of contents
+    # --------------------------------------------------------
+
     if CONTENTS_PATTERN.search(normalized[:250]):
         return "table_of_contents"
 
-    # Detect structured bibliography entries.
+    # --------------------------------------------------------
+    # Rule 2: Detect bibliography entries
+    # --------------------------------------------------------
+
     numbered_refs = NUMBERED_REFERENCE.findall(normalized)
     journal_refs = JOURNAL_CITATION.findall(normalized)
 
@@ -102,16 +115,24 @@ def classify_content(text: str) -> ContentType:
     ):
         return "bibliography"
 
-    # Detect clinical tables.
+    # --------------------------------------------------------
+    # Rule 3: Detect clinical tables
+    # --------------------------------------------------------
+
     if TABLE_PATTERN.search(normalized[:250]):
         return "clinical_table"
 
-    # Detect clinical recommendations.
+    # --------------------------------------------------------
+    # Rule 4: Detect clinical recommendations
+    # --------------------------------------------------------
+
     if RECOMMENDATION_PATTERN.search(normalized):
         return "clinical_recommendation"
 
-    # Conservative fallback:
-    # Unknown content remains searchable until reviewed.
+    # --------------------------------------------------------
+    # Rule 5: Conservative fallback
+    # --------------------------------------------------------
+
     return "clinical_discussion"
 
 
@@ -121,14 +142,14 @@ def classify_content(text: str) -> ContentType:
 
 def is_administrative_disclosure(text: str) -> bool:
     """
-    Identify financial and reviewer disclosure appendices.
-
-    Do not classify an appendix as administrative
-    simply because it contains the word "Appendix".
+    Identify administrative disclosure appendices.
 
     Require both:
         1. An appendix heading.
-        2. A recognized administrative disclosure indicator.
+        2. An administrative disclosure indicator.
+
+    Do not classify an appendix as administrative
+    simply because it contains the word "Appendix".
     """
 
     normalized = " ".join(text.casefold().split())
@@ -170,26 +191,27 @@ def classify_medical_chunks(
     Classify medical chunks using page-level context.
 
     Workflow:
-        1. Classify each chunk individually.
+        1. Classify individual chunks.
         2. Group chunks by source and PDF page.
-        3. Detect administrative disclosure pages.
-        4. Refine bibliography classification.
-        5. Preserve clinical recommendations and tables.
+        3. Detect continued table-of-contents chunks.
+        4. Detect administrative disclosure appendices.
+        5. Refine bibliography classifications.
+        6. Preserve clinical citation metadata.
 
-    Safety rules:
+    Safety:
         - Never delete chunks.
-        - Never modify original clinical text.
-        - Preserve source and citation metadata.
-        - Do not overwrite clearly recognized clinical
-          recommendations or clinical tables.
-        - Do not modify the input list in place.
+        - Never modify original medical text.
+        - Preserve source metadata and page numbers.
+        - Protect clearly identified clinical tables
+          and recommendations.
+        - Do not mutate the original input chunks.
     """
 
     results = []
     page_groups = {}
 
     # --------------------------------------------------------
-    # Step 1: Initial classification
+    # Step 1: Initial chunk classification
     # --------------------------------------------------------
 
     for index, chunk in enumerate(chunks):
@@ -209,7 +231,7 @@ def classify_medical_chunks(
             "classification_method": "heuristic_v1",
         })
 
-        # Group chunks using source identity and PDF page.
+        # Group by source and PDF page.
         source_key = chunk.get(
             "source_id",
             chunk.get("source"),
@@ -231,7 +253,7 @@ def classify_medical_chunks(
             ).append(index)
 
     # --------------------------------------------------------
-    # Step 2: Page-level classification refinement
+    # Step 2: Refine classifications using page context
     # --------------------------------------------------------
 
     for indices in page_groups.values():
@@ -247,21 +269,51 @@ def classify_medical_chunks(
         ]
 
         # ----------------------------------------------------
-        # Rule A: Preserve identified table of contents
+        # Rule A: Detect continued Table of Contents
         # ----------------------------------------------------
 
         if "table_of_contents" in types:
+
+            for index in indices:
+
+                # Never override clinical recommendations
+                # or clinical tables.
+                if results[index]["content_type"] != (
+                    "clinical_discussion"
+                ):
+                    continue
+
+                text = results[index]["text"]
+
+                # Detect journal page references
+                # such as e368, e387, e405.
+                toc_page_refs = TOC_PAGE_REFERENCE.findall(
+                    text
+                )
+
+                # Require multiple page references to avoid
+                # classifying normal clinical text as contents.
+                if len(toc_page_refs) >= 2:
+
+                    results[index]["content_type"] = (
+                        "table_of_contents"
+                    )
+
+                    results[index]["classification_method"] = (
+                        "page_context_v2"
+                    )
+
             continue
 
         # ----------------------------------------------------
-        # Rule B: Detect administrative disclosure appendices
+        # Rule B: Detect administrative appendices
         # ----------------------------------------------------
 
         if is_administrative_disclosure(page_text):
 
             for index in indices:
 
-                # Protect clinical recommendations and tables.
+                # Protect clearly recognized medical content.
                 if results[index]["content_type"] not in (
                     "clinical_recommendation",
                     "clinical_table",
@@ -293,8 +345,9 @@ def classify_medical_chunks(
             for content_type in types
         )
 
-        # Only refine pages that are predominantly
-        # bibliography and have no protected clinical content.
+        # Only refine predominantly bibliographic pages
+        # that contain no clearly identified clinical
+        # recommendations or tables.
         if (
             len(indices) >= 4
             and bibliography_count / len(indices) >= 0.75
@@ -316,7 +369,7 @@ def classify_medical_chunks(
                     )
 
     # --------------------------------------------------------
-    # Step 3: Return classified chunks
+    # Step 3: Return classified medical chunks
     # --------------------------------------------------------
 
     return results

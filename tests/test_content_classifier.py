@@ -248,3 +248,56 @@ def test_page_context_isolated_by_source():
         results[1]["content_type"]
         == "clinical_discussion"
     )
+
+
+def test_table_of_contents_continuation_chunks():
+    """Detect TOC chunks split across the same PDF page."""
+
+    chunks = [
+        {
+            "text": (
+                "2021 Chest Pain Guideline CONTENTS "
+                "Abstract e368 Introduction e372"
+            ),
+            "source_id": "aha-acc-chest-pain-2021",
+            "page": 2,
+        },
+        {
+            "text": (
+                "4. Choosing the Right Pathway e387 "
+                "4.1. Acute Chest Pain e389 "
+                "4.1.1. Low-Risk Patients e392"
+            ),
+            "source_id": "aha-acc-chest-pain-2021",
+            "page": 2,
+        },
+        {
+            "text": (
+                "4.3.3. Other Considerations e405 "
+                "5. Stable Chest Pain e406 "
+                "5.1. Pretest Risk Probability e407"
+            ),
+            "source_id": "aha-acc-chest-pain-2021",
+            "page": 2,
+        },
+    ]
+
+    results = classify_medical_chunks(chunks)
+
+    assert len(results) == 3
+
+    assert all(
+        result["content_type"] == "table_of_contents"
+        for result in results
+    )
+
+    assert results[0]["classification_method"] == "heuristic_v1"
+
+    assert all(
+        result["classification_method"] == "page_context_v2"
+        for result in results[1:]
+    )
+
+    # The original source text must remain unchanged.
+    for original, result in zip(chunks, results):
+        assert result["text"] == original["text"]
