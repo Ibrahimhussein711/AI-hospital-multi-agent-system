@@ -1,0 +1,250 @@
+import pytest
+
+from medical_rag.content_classifier import (
+    classify_content,
+    classify_medical_chunks,
+)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        (
+            "2021 Chest Pain Guideline CONTENTS "
+            "Abstract e368 Top 10 Take-Home Messages",
+            "table_of_contents",
+        ),
+        (
+            "1. Patel M, Smith J. Prehospital ECG. "
+            "J Am Coll Cardiol. 2012;60:806-811. "
+            "2. Smith A, Brown B. Cardiac markers. "
+            "Clin Chem. 2010;56:941-943.",
+            "bibliography",
+        ),
+        (
+            "Table 6. Sample Clinical Decision Pathways "
+            "Used to Define Risk in Acute Chest Pain.",
+            "clinical_table",
+        ),
+        (
+            "COR LOE Recommendations 1. In patients "
+            "presenting with acute chest pain, "
+            "clinical evaluation is recommended.",
+            "clinical_recommendation",
+        ),
+        (
+            "Patients with acute chest pain require "
+            "assessment of symptoms, ECG findings, "
+            "and cardiac biomarkers.",
+            "clinical_discussion",
+        ),
+    ],
+)
+def test_classify_medical_content(text, expected):
+    assert classify_content(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "   ", None],
+)
+def test_reject_invalid_content(text):
+    with pytest.raises(ValueError, match="non-empty"):
+        classify_content(text)
+
+
+def test_preserve_medical_metadata():
+    original = {
+        "chunk_id": "medical-chunk-001",
+        "text": (
+            "COR LOE Recommendations 1. "
+            "Initial chest pain assessment is recommended."
+        ),
+        "source_id": "aha-acc-chest-pain-2021",
+        "source": "aha_acc_chest_pain_2021.pdf",
+        "page": 8,
+        "source_url": (
+            "https://doi.org/10.1161/CIR.0000000000001029"
+        ),
+    }
+
+    results = classify_medical_chunks([original])
+
+    assert len(results) == 1
+
+    result = results[0]
+
+    assert result["content_type"] == (
+        "clinical_recommendation"
+    )
+    assert result["classification_method"] == "heuristic_v1"
+
+    for key, value in original.items():
+        assert result[key] == value
+
+    # Classification must not modify the input.
+    assert "content_type" not in original
+
+
+def test_empty_chunks():
+    assert classify_medical_chunks([]) == []
+
+
+def test_preserve_clinical_text_containing_contents():
+    text = (
+        "The contents of the discharge summary should "
+        "include ECG findings and troponin results."
+    )
+
+    assert classify_content(text) == (
+        "clinical_discussion"
+    )
+
+def test_detect_administrative_appendix():
+    chunks = [
+        {
+            "text": (
+                "Appendix 2. Reviewer Relationships "
+                "With Industry and Other Entities."
+            ),
+            "source_id": "aha-2021",
+            "page": 81,
+        },
+        {
+            "text": (
+                "Financial Benefit, Speakers Bureau, "
+                "Ownership and Principal Employment."
+            ),
+            "source_id": "aha-2021",
+            "page": 81,
+        },
+    ]
+
+    results = classify_medical_chunks(chunks)
+
+    assert len(results) == 2
+
+    for result in results:
+        assert result["content_type"] == "administrative"
+        assert result["classification_method"] == "page_context_v2"
+
+
+def test_preserve_clinical_recommendation_on_mixed_page():
+    chunks = [
+        {
+            "text": (
+                "Appendix 2. Reviewer Relationships "
+                "With Industry and Other Entities."
+            ),
+            "source_id": "medical-001",
+            "page": 10,
+        },
+        {
+            "text": (
+                "COR LOE Recommendations 1. "
+                "Patients with acute chest pain "
+                "require clinical evaluation."
+            ),
+            "source_id": "medical-001",
+            "page": 10,
+        },
+    ]
+
+    results = classify_medical_chunks(chunks)
+
+    assert results[0]["content_type"] == "administrative"
+
+    assert (
+        results[1]["content_type"]
+        == "clinical_recommendation"
+    )
+
+
+def test_preserve_clinical_appendix():
+    chunks = [
+        {
+            "text": (
+                "Appendix 3. Clinical pathways for "
+                "ECG and troponin assessment in "
+                "patients with acute chest pain."
+            ),
+            "source_id": "medical-001",
+            "page": 40,
+        }
+    ]
+
+    results = classify_medical_chunks(chunks)
+
+    assert (
+        results[0]["content_type"]
+        == "clinical_discussion"
+    )
+
+
+def test_bibliography_page_context():
+    citation = (
+        "1. Patel M, Smith J. Prehospital ECG. "
+        "J Am Coll Cardiol. 2012;60:806-811. "
+        "2. Brown A, Lee K. Cardiac markers. "
+        "Clin Chem. 2010;56:941-943."
+    )
+
+    chunks = [
+        {
+            "text": citation,
+            "source_id": "medical-001",
+            "page": 58,
+        }
+        for _ in range(3)
+    ]
+
+    chunks.append({
+        "text": (
+            "Continuation of a previously listed "
+            "research study citation."
+        ),
+        "source_id": "medical-001",
+        "page": 58,
+    })
+
+    results = classify_medical_chunks(chunks)
+
+    assert all(
+        result["content_type"] == "bibliography"
+        for result in results
+    )
+
+    assert (
+        results[3]["classification_method"]
+        == "page_context_v2"
+    )
+
+
+def test_page_context_isolated_by_source():
+    chunks = [
+        {
+            "text": (
+                "Appendix 2. Reviewer Relationships "
+                "With Industry and Other Entities."
+            ),
+            "source_id": "source-a",
+            "page": 20,
+        },
+        {
+            "text": (
+                "Chest pain evaluation includes "
+                "clinical history, ECG, and biomarkers."
+            ),
+            "source_id": "source-b",
+            "page": 20,
+        },
+    ]
+
+    results = classify_medical_chunks(chunks)
+
+    assert results[0]["content_type"] == "administrative"
+
+    assert (
+        results[1]["content_type"]
+        == "clinical_discussion"
+    )
