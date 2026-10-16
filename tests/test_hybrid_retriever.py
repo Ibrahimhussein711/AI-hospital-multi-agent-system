@@ -156,3 +156,89 @@ def test_missing_collection(tmp_path):
             )
     finally:
         db.close()
+
+def add_typed_medical_points(client):
+    """Insert different content types for retrieval testing."""
+
+    content_types = [
+        "clinical_recommendation",
+        "clinical_table",
+        "clinical_discussion",
+        "bibliography",
+        "administrative",
+        "table_of_contents",
+    ]
+
+    for number, content_type in enumerate(
+        content_types, start=1
+    ):
+        add_point(client, number=number)
+
+        client.set_payload(
+            collection_name=HYBRID_COLLECTION_NAME,
+            payload={"content_type": content_type},
+            points=[str(uuid.UUID(int=number))],
+        )
+
+
+def test_clinical_only_filters_nonclinical_content(client):
+    add_typed_medical_points(client)
+
+    results = hybrid_retriever.search_hybrid_medical_evidence(
+        "Acute chest pain assessment",
+        client,
+        top_k=10,
+        clinical_only=True,
+    )
+
+    returned_types = {
+        result["content_type"] for result in results
+    }
+
+    assert len(results) == 3
+
+    assert returned_types == {
+        "clinical_recommendation",
+        "clinical_table",
+        "clinical_discussion",
+    }
+
+
+def test_full_search_preserves_all_content_types(client):
+    add_typed_medical_points(client)
+
+    results = hybrid_retriever.search_hybrid_medical_evidence(
+        "Acute chest pain assessment",
+        client,
+        top_k=10,
+        clinical_only=False,
+    )
+
+    assert len(results) == 6
+
+    assert {
+        result["content_type"] for result in results
+    } == {
+        "clinical_recommendation",
+        "clinical_table",
+        "clinical_discussion",
+        "bibliography",
+        "administrative",
+        "table_of_contents",
+    }
+
+
+@pytest.mark.parametrize(
+    "invalid_value",
+    [None, 1, "True"],
+)
+def test_reject_invalid_clinical_only(client, invalid_value):
+    with pytest.raises(
+        ValueError,
+        match="clinical_only",
+    ):
+        hybrid_retriever.search_hybrid_medical_evidence(
+            "Chest pain",
+            client,
+            clinical_only=invalid_value,
+        )
