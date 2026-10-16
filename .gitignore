@@ -19,3 +19,9 @@ qdrant_storage/
 
 # Private patient data
 data/private/
+
+# Medical reference documents and local index
+/data/medical_guidelines/*
+!/data/medical_guidelines/.gitkeep
+!/data/medical_guidelines/manifest.example.json
+/.rag_qdrant/
