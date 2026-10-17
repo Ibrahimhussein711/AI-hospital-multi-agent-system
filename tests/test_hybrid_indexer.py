@@ -195,3 +195,125 @@ def test_empty_chunks(client):
     assert not client.collection_exists(
         HYBRID_COLLECTION_NAME
     )
+
+
+def test_rejects_incompatible_chunking_versions(monkeypatch):
+    import pytest
+
+    from medical_rag import hybrid_indexer
+    from medical_rag.hybrid_store import (
+        HYBRID_COLLECTION_NAME,
+        HYBRID_V2_COLLECTION_NAME,
+    )
+
+    def sample_chunk(chunking_version=None):
+        chunk = {
+            "chunk_id": "test-medical-chunk",
+            "text": "Clinical evidence about acute chest pain.",
+            "source_id": "aha-acc-2021",
+            "source": "guideline.pdf",
+            "source_url": "https://example.org/guideline",
+            "page": 1,
+        }
+
+        if chunking_version is not None:
+            chunk["chunking_version"] = chunking_version
+
+        return chunk
+
+    def forbidden_qdrant_call(*args, **kwargs):
+        raise AssertionError(
+            "Qdrant must not be accessed for incompatible chunks"
+        )
+
+    monkeypatch.setattr(
+        hybrid_indexer,
+        "ensure_hybrid_collection",
+        forbidden_qdrant_call,
+    )
+
+    # Reject V2 chunks in the original V1 collection.
+    with pytest.raises(ValueError, match="chunking"):
+        hybrid_indexer.index_hybrid_chunks(
+            client=None,
+            chunks=[sample_chunk("v2_section_aware")],
+            collection_name=HYBRID_COLLECTION_NAME,
+        )
+
+    # Reject V1 chunks in the new V2 collection.
+    with pytest.raises(ValueError, match="chunking"):
+        hybrid_indexer.index_hybrid_chunks(
+            client=None,
+            chunks=[sample_chunk()],
+            collection_name=HYBRID_V2_COLLECTION_NAME,
+        )
+
+
+
+import pytest
+
+from medical_rag.hybrid_indexer import (
+    validate_chunking_compatibility,
+)
+
+from medical_rag.hybrid_store import (
+    HYBRID_COLLECTION_NAME,
+    HYBRID_V2_COLLECTION_NAME,
+    HYBRID_V24_COLLECTION_NAME,
+)
+
+
+@pytest.mark.parametrize(
+    "collection_name,version,revision",
+    [
+        (
+            HYBRID_V24_COLLECTION_NAME,
+            "v2_section_aware",
+            None,
+        ),
+        (
+            HYBRID_V24_COLLECTION_NAME,
+            "v1",
+            None,
+        ),
+        (
+            HYBRID_V2_COLLECTION_NAME,
+            "v2_section_aware",
+            "v2.4_toc_boundaries",
+        ),
+        (
+            HYBRID_COLLECTION_NAME,
+            "v2_section_aware",
+            "v2.4_toc_boundaries",
+        ),
+    ],
+)
+def test_reject_incompatible_chunking_revisions(
+    collection_name,
+    version,
+    revision,
+):
+    chunk = {
+        "chunking_version": version,
+    }
+
+    if revision is not None:
+        chunk["chunking_revision"] = revision
+
+    with pytest.raises(ValueError, match="chunking"):
+        validate_chunking_compatibility(
+            [chunk],
+            collection_name,
+        )
+
+
+def test_accept_valid_v24_chunking_revision():
+    chunk = {
+        "chunking_version": "v2_section_aware",
+        "chunking_revision": "v2.4_toc_boundaries",
+    }
+
+    validate_chunking_compatibility(
+        [chunk],
+        HYBRID_V24_COLLECTION_NAME,
+    )
