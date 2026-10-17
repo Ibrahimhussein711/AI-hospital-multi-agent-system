@@ -301,3 +301,79 @@ def test_table_of_contents_continuation_chunks():
     # The original source text must remain unchanged.
     for original, result in zip(chunks, results):
         assert result["text"] == original["text"]
+
+
+def test_preserve_bibliography_document_region():
+    """Bibliography regions must not become clinical evidence."""
+
+    chunks = [
+        {
+            "text": (
+                "Patients with acute chest pain require "
+                "appropriate clinical evaluation."
+            ),
+            "source_id": "aha-acc-2021",
+            "page": 54,
+            "document_region": "main_text",
+        },
+        {
+            "text": (
+                "2.1. History 1. Amsterdam EA, Wenger NK, "
+                "et al. Guideline for cardiovascular care. "
+                "Circulation. 2014;130:e344-e426."
+            ),
+            "source_id": "aha-acc-2021",
+            "page": 54,
+            "document_region": "bibliography",
+        },
+    ]
+
+    results = classify_medical_chunks(chunks)
+
+    assert len(results) == 2
+
+    # Clinical text must remain clinical.
+    assert results[0]["content_type"] == (
+        "clinical_discussion"
+    )
+
+    # Explicit bibliography regions must take priority.
+    assert results[1]["content_type"] == "bibliography"
+
+    # Metadata must be preserved.
+    assert results[1]["document_region"] == "bibliography"
+    assert results[1]["page"] == 54
+
+    # Original input must remain unchanged.
+    assert "content_type" not in chunks[0]
+    assert "content_type" not in chunks[1]
+
+
+
+def test_preserve_table_of_contents_document_region():
+    from medical_rag.content_classifier import classify_medical_chunks
+
+    chunks = [
+        {
+            "source_id": "aha-acc-2021",
+            "page": 2,
+            "text": "4.1.1. Low-Risk Patients With Acute Chest Pain e392",
+            "document_region": "table_of_contents",
+        },
+        {
+            "source_id": "aha-acc-2021",
+            "page": 2,
+            "text": "Patients with acute chest pain require clinical evaluation.",
+            "document_region": "main_text",
+        },
+    ]
+
+    results = classify_medical_chunks(chunks)
+
+    assert results[0]["content_type"] == "table_of_contents"
+    assert results[0]["classification_method"] == "document_region_v2"
+
+    assert results[1]["content_type"] == "clinical_discussion"
+
+    # The original input must remain unchanged.
+    assert all("content_type" not in chunk for chunk in chunks)

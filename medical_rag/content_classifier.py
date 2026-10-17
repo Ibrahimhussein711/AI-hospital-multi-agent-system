@@ -1,3 +1,4 @@
+
 import re
 from typing import Literal
 
@@ -55,8 +56,6 @@ NUMBERED_REFERENCE = re.compile(
     r"(?:\s+[A-Z]{1,3})?,",
 )
 
-# Printed journal page references used in
-# table-of-contents entries, e.g. e368, e387.
 TOC_PAGE_REFERENCE = re.compile(
     r"\be\d{3,4}\b",
     re.IGNORECASE,
@@ -64,25 +63,15 @@ TOC_PAGE_REFERENCE = re.compile(
 
 
 # ============================================================
-# Individual Chunk Classification
+# Individual Content Classification
 # ============================================================
 
 def classify_content(text: str) -> ContentType:
     """
-    Classify medical document content conservatively.
+    Classify medical text using content-based heuristics.
 
-    Supported categories:
-        - table_of_contents
-        - bibliography
-        - clinical_table
-        - clinical_recommendation
-        - clinical_discussion
-
-    Administrative sections and continued table-of-contents
-    chunks are refined later using page-level context.
-
-    Never remove medical evidence based only on
-    heuristic classification.
+    Document region metadata is handled separately by
+    classify_medical_chunks().
     """
 
     if not isinstance(text, str) or not text.strip():
@@ -93,18 +82,23 @@ def classify_content(text: str) -> ContentType:
     normalized = " ".join(text.split())
 
     # --------------------------------------------------------
-    # Rule 1: Detect structured table of contents
+    # Rule 1: Table of Contents
     # --------------------------------------------------------
 
     if CONTENTS_PATTERN.search(normalized[:250]):
         return "table_of_contents"
 
     # --------------------------------------------------------
-    # Rule 2: Detect bibliography entries
+    # Rule 2: Bibliography
     # --------------------------------------------------------
 
-    numbered_refs = NUMBERED_REFERENCE.findall(normalized)
-    journal_refs = JOURNAL_CITATION.findall(normalized)
+    numbered_refs = NUMBERED_REFERENCE.findall(
+        normalized
+    )
+
+    journal_refs = JOURNAL_CITATION.findall(
+        normalized
+    )
 
     if (
         len(numbered_refs) >= 2
@@ -116,21 +110,21 @@ def classify_content(text: str) -> ContentType:
         return "bibliography"
 
     # --------------------------------------------------------
-    # Rule 3: Detect clinical tables
+    # Rule 3: Clinical Tables
     # --------------------------------------------------------
 
     if TABLE_PATTERN.search(normalized[:250]):
         return "clinical_table"
 
     # --------------------------------------------------------
-    # Rule 4: Detect clinical recommendations
+    # Rule 4: Clinical Recommendations
     # --------------------------------------------------------
 
     if RECOMMENDATION_PATTERN.search(normalized):
         return "clinical_recommendation"
 
     # --------------------------------------------------------
-    # Rule 5: Conservative fallback
+    # Rule 5: Conservative Fallback
     # --------------------------------------------------------
 
     return "clinical_discussion"
@@ -142,17 +136,18 @@ def classify_content(text: str) -> ContentType:
 
 def is_administrative_disclosure(text: str) -> bool:
     """
-    Identify administrative disclosure appendices.
+    Detect administrative disclosure appendices.
 
     Require both:
-        1. An appendix heading.
-        2. An administrative disclosure indicator.
+        - An appendix heading.
+        - An administrative disclosure indicator.
 
-    Do not classify an appendix as administrative
-    simply because it contains the word "Appendix".
+    Do not assume every appendix is non-clinical.
     """
 
-    normalized = " ".join(text.casefold().split())
+    normalized = " ".join(
+        text.casefold().split()
+    )
 
     has_appendix_heading = bool(
         re.search(
@@ -181,38 +176,46 @@ def is_administrative_disclosure(text: str) -> bool:
 
 
 # ============================================================
-# Page-Aware Medical Content Classification
+# Page-Aware + Region-Aware Medical Classification
 # ============================================================
 
 def classify_medical_chunks(
     chunks: list[dict],
 ) -> list[dict]:
     """
-    Classify medical chunks using page-level context.
+    Classify medical chunks using:
+        - Content-based heuristics.
+        - Explicit document region metadata.
+        - Page-level context.
 
-    Workflow:
-        1. Classify individual chunks.
-        2. Group chunks by source and PDF page.
-        3. Detect continued table-of-contents chunks.
-        4. Detect administrative disclosure appendices.
-        5. Refine bibliography classifications.
-        6. Preserve clinical citation metadata.
+    Supported document regions:
+        - main_text
+        - table_of_contents
+        - bibliography
+        - appendix
+
+    Classification priorities:
+        1. Explicit table_of_contents region.
+        2. Explicit bibliography region.
+        3. Content-based classification.
+        4. Page-context refinement.
 
     Safety:
         - Never delete chunks.
-        - Never modify original medical text.
-        - Preserve source metadata and page numbers.
-        - Protect clearly identified clinical tables
-          and recommendations.
-        - Do not mutate the original input chunks.
+        - Never modify original source text.
+        - Never mutate input dictionaries.
+        - Preserve source and citation metadata.
+        - Never promote explicit TOC or bibliography
+          regions to clinical evidence.
+        - Do not automatically exclude appendices.
     """
 
     results = []
     page_groups = {}
 
-    # --------------------------------------------------------
-    # Step 1: Initial chunk classification
-    # --------------------------------------------------------
+    # ========================================================
+    # Step 1: Classify Individual Chunks
+    # ========================================================
 
     for index, chunk in enumerate(chunks):
 
@@ -221,21 +224,78 @@ def classify_medical_chunks(
                 "Chunk must be a dictionary"
             )
 
-        content_type = classify_content(
-            chunk.get("text")
+        text = chunk.get("text")
+
+        # Validate text and calculate heuristic type.
+        heuristic_type = classify_content(text)
+
+        # Region metadata comes from Chunker v2.
+        document_region = chunk.get(
+            "document_region"
         )
 
+        # ----------------------------------------------------
+        # Priority 1: Explicit Table of Contents
+        # ----------------------------------------------------
+
+        if document_region == "table_of_contents":
+
+            content_type = "table_of_contents"
+
+            classification_method = (
+                "document_region_v2"
+            )
+
+        # ----------------------------------------------------
+        # Priority 2: Explicit Bibliography
+        # ----------------------------------------------------
+
+        elif document_region == "bibliography":
+
+
+            content_type = "bibliography"
+
+            classification_method = (
+                "document_region_v2"
+            )
+
+        # ----------------------------------------------------
+        # Priority 3: Content-Based Classification
+        # ----------------------------------------------------
+
+        else:
+
+            content_type = heuristic_type
+
+            classification_method = (
+                "heuristic_v1"
+            )
+
+        # Preserve all original metadata.
         results.append({
             **chunk,
             "content_type": content_type,
-            "classification_method": "heuristic_v1",
+            "classification_method": (
+                classification_method
+            ),
         })
 
-        # Group by source and PDF page.
-        source_key = chunk.get(
-            "source_id",
-            chunk.get("source"),
-        )
+        # ----------------------------------------------------
+        # Protect non-clinical document regions
+        # ----------------------------------------------------
+
+        # TOC and bibliography are authoritative regions.
+        # Do not refine them using page context.
+        if document_region in (
+            "table_of_contents",
+            "bibliography",
+        ):
+            continue
+
+        source_key = chunk.get("source_id")
+
+        if source_key is None:
+            source_key = chunk.get("source")
 
         page_number = chunk.get("page")
 
@@ -243,18 +303,23 @@ def classify_medical_chunks(
             source_key is not None
             and page_number is not None
         ):
-            key = (
+
+            # Keep different regions separate,
+            # even when they appear on the same page.
+            group_key = (
                 source_key,
                 page_number,
+                document_region,
             )
 
             page_groups.setdefault(
-                key, []
+                group_key,
+                [],
             ).append(index)
 
-    # --------------------------------------------------------
-    # Step 2: Refine classifications using page context
-    # --------------------------------------------------------
+    # ========================================================
+    # Step 2: Page-Context Refinement
+    # ========================================================
 
     for indices in page_groups.values():
 
@@ -269,30 +334,26 @@ def classify_medical_chunks(
         ]
 
         # ----------------------------------------------------
-        # Rule A: Detect continued Table of Contents
+        # Rule A: Continued Table of Contents
         # ----------------------------------------------------
 
         if "table_of_contents" in types:
 
             for index in indices:
 
-                # Never override clinical recommendations
-                # or clinical tables.
-                if results[index]["content_type"] != (
-                    "clinical_discussion"
+                # Preserve protected clinical content.
+                if (
+                    results[index]["content_type"]
+                    != "clinical_discussion"
                 ):
                     continue
 
                 text = results[index]["text"]
 
-                # Detect journal page references
-                # such as e368, e387, e405.
-                toc_page_refs = TOC_PAGE_REFERENCE.findall(
-                    text
+                toc_page_refs = (
+                    TOC_PAGE_REFERENCE.findall(text)
                 )
 
-                # Require multiple page references to avoid
-                # classifying normal clinical text as contents.
                 if len(toc_page_refs) >= 2:
 
                     results[index]["content_type"] = (
@@ -306,17 +367,19 @@ def classify_medical_chunks(
             continue
 
         # ----------------------------------------------------
-        # Rule B: Detect administrative appendices
+        # Rule B: Administrative Disclosure Appendices
         # ----------------------------------------------------
 
         if is_administrative_disclosure(page_text):
 
             for index in indices:
 
-                # Protect clearly recognized medical content.
+                # Do not override protected content.
                 if results[index]["content_type"] not in (
                     "clinical_recommendation",
                     "clinical_table",
+                    "bibliography",
+                    "table_of_contents",
                 ):
 
                     results[index]["content_type"] = (
@@ -330,7 +393,7 @@ def classify_medical_chunks(
             continue
 
         # ----------------------------------------------------
-        # Rule C: Refine bibliography classification
+        # Rule C: Bibliography-Dominant Pages
         # ----------------------------------------------------
 
         bibliography_count = types.count(
@@ -345,9 +408,8 @@ def classify_medical_chunks(
             for content_type in types
         )
 
-        # Only refine predominantly bibliographic pages
-        # that contain no clearly identified clinical
-        # recommendations or tables.
+        # Only use majority classification when
+        # a page contains enough evidence.
         if (
             len(indices) >= 4
             and bibliography_count / len(indices) >= 0.75
@@ -356,8 +418,9 @@ def classify_medical_chunks(
 
             for index in indices:
 
-                if results[index]["content_type"] == (
-                    "clinical_discussion"
+                if (
+                    results[index]["content_type"]
+                    == "clinical_discussion"
                 ):
 
                     results[index]["content_type"] = (
@@ -368,8 +431,8 @@ def classify_medical_chunks(
                         "page_context_v2"
                     )
 
-    # --------------------------------------------------------
-    # Step 3: Return classified medical chunks
-    # --------------------------------------------------------
+    # ========================================================
+    # Step 3: Return Classified Medical Chunks
+    # ========================================================
 
     return results
