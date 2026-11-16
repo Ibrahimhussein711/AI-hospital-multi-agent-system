@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from app.agents.base import BaseAgent
 from app.agents.clinical_reasoning.prompts import build_reasoning_prompt
 from app.agents.clinical_reasoning.schemas import ClinicalReasoningResult
+from app.clinical_verification.evaluator import run_clinical_pathway_evaluation
 from app.models.medgemma import MedGemmaClient, MedGemmaUnavailableError
 from app.schemas.common import AgentResult, ErrorCode, now
 
@@ -33,7 +34,14 @@ class ClinicalReasoningAgent(BaseAgent):
                 started_at=started,
             )
 
-        prompt = build_reasoning_prompt(patient_data, triage_result, lab_result, radiology_result)
+        # 1. Deterministic clinical evaluation (scores, discordance, pathway-conditional missing data)
+        eval_result = run_clinical_pathway_evaluation(
+            patient_data, triage_result, lab_result, radiology_result
+        )
+
+        prompt = build_reasoning_prompt(
+            patient_data, triage_result, lab_result, radiology_result, eval_result
+        )
         try:
             raw = self._client.generate_json(prompt)
         except MedGemmaUnavailableError as exc:
@@ -50,7 +58,15 @@ class ClinicalReasoningAgent(BaseAgent):
                 started_at=started,
             )
 
+        output_data = result.model_dump(mode="json")
+        # Attach deterministic clinical evaluation to output data
+        output_data["deterministic_scores"] = eval_result["deterministic_scores"]
+        output_data["age_boundary_check"] = eval_result["age_boundary_check"]
+        output_data["discordance_analysis"] = eval_result["discordance_analysis"]
+        output_data["missing_pathway_data"] = eval_result["missing_pathway_data"]
+        output_data["suspected_pathways"] = eval_result["suspected_pathways"]
+
         partial = any(r is None for r in (triage_result, lab_result, radiology_result))
         return AgentResult.ok(
-            self.name, result.model_dump(mode="json"), model_used=self._client.name, started_at=started, partial=partial
+            self.name, output_data, model_used=self._client.name, started_at=started, partial=partial
         )

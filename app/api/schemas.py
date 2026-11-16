@@ -8,13 +8,7 @@ from app.schemas.clinical_state import PatientInput
 
 
 class CaseSubmission(BaseModel):
-    """Body of POST /api/v1/cases when no image is attached (JSON path).
-
-    When an image is attached, the same fields are sent as a `patient`
-    form field (JSON-encoded string) alongside a multipart `image` file —
-    see POST /api/v1/cases/with-image.
-    """
-
+    """Body of POST /api/v1/cases when no image is attached (JSON path)."""
     patient: PatientInput
 
 
@@ -33,6 +27,11 @@ class CaseResponse(BaseModel):
     clinical_reasoning: dict[str, Any] | None = None
     rag_result: dict[str, Any] | None = None
     final_response: dict[str, Any] | None = None
+    deterministic_scores: dict[str, Any] | None = None
+    discordance_analysis: dict[str, Any] | None = None
+    missing_pathway_data: dict[str, Any] | None = None
+    evidence_citations: list[dict[str, Any]] | None = None
+    sbar_handoff: dict[str, Any] | None = None
     trace: list[TraceEntry] = []
     errors: list[dict[str, Any]] = []
 

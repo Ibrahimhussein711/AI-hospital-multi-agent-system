@@ -1,5 +1,4 @@
-"""
-The shared clinical workflow state (docs/architecture.md #9).
+"""The shared clinical workflow state (docs/architecture.md #9).
 
 `ClinicalState` is the single object every LangGraph node reads from and
 writes to. It intentionally stores agent outputs as plain dicts (the
@@ -62,11 +61,7 @@ class PatientInput(BaseModel):
 # ---------------------------------------------------------------------------
 
 def _last_write_wins(_left: Any, right: Any) -> Any:
-    """Reducer: the most recent node's write simply replaces the value.
-
-    Used (instead of LangGraph's default append-only list reducer) for every
-    field below because each field is owned by exactly one node/branch.
-    """
+    """Reducer: the most recent node's write simply replaces the value."""
     return right
 
 
@@ -74,9 +69,6 @@ class ClinicalState(TypedDict, total=False):
     case_id: str
     patient_data: dict[str, Any]
 
-    # Raw image bytes are carried alongside (not inside) patient_data so
-    # that patient_data itself stays trivially JSON-serializable for
-    # logging/API responses; only the Radiology node reads these two keys.
     _image_bytes: bytes | None
     _image_content_type: str | None
 
@@ -89,19 +81,22 @@ class ClinicalState(TypedDict, total=False):
     rag_context: Annotated[list[dict[str, Any]] | None, _last_write_wins]
     final_response: Annotated[dict[str, Any] | None, _last_write_wins]
 
-    # Execution metadata used by the API/UI to render pipeline progress and
-    # to keep an auditable trail of every step (docs/architecture.md #25).
-    # `operator.add` (list concatenation) is required here — unlike the
-    # single-writer fields above, triage/lab/radiology run concurrently in
-    # the same LangGraph superstep and each appends its own trace/error
-    # entries, so their writes must be merged rather than one overwriting
-    # another.
+    # Deterministic scores, verification & handoff
+    deterministic_scores: Annotated[dict[str, Any] | None, _last_write_wins]
+    discordance_analysis: Annotated[dict[str, Any] | None, _last_write_wins]
+    missing_pathway_data: Annotated[dict[str, Any] | None, _last_write_wins]
+    evidence_citations: Annotated[list[dict[str, Any]] | None, _last_write_wins]
+    sbar_handoff: Annotated[dict[str, Any] | None, _last_write_wins]
+
     trace: Annotated[list[dict[str, Any]], operator.add]
     errors: Annotated[list[dict[str, Any]], operator.add]
 
 
-def new_state(patient: PatientInput, image_bytes: bytes | None = None,
-              image_content_type: str | None = None) -> ClinicalState:
+def new_state(
+    patient: PatientInput,
+    image_bytes: bytes | None = None,
+    image_content_type: str | None = None,
+) -> ClinicalState:
     data = patient.model_dump(mode="json")
     return ClinicalState(
         case_id=patient.case_id,
@@ -115,6 +110,11 @@ def new_state(patient: PatientInput, image_bytes: bytes | None = None,
         rag_result=None,
         rag_context=None,
         final_response=None,
+        deterministic_scores=None,
+        discordance_analysis=None,
+        missing_pathway_data=None,
+        evidence_citations=None,
+        sbar_handoff=None,
         trace=[],
         errors=[],
     )

@@ -12,8 +12,9 @@ from app.schemas.common import AgentResult, ErrorCode, now
 RAG_SYNTHESIS_SYSTEM_PROMPT = (
     "# TASK: rag_synthesis\n"
     "You are a medical evidence synthesis assistant. You are given clinical reasoning "
-    "and a set of retrieved reference passages. Summarize, in 2-4 sentences, how the "
-    "retrieved evidence relates to the clinical reasoning. Cite sources by name. "
+    "and a set of retrieved reference passages from approved clinical guidelines. "
+    "Summarize, in 2-4 sentences, how the retrieved evidence relates to the clinical reasoning. "
+    "Explicitly cite source guidelines by issuing organization and guideline version (e.g. 2026 Surviving Sepsis Campaign, 2026 AHA/ACC PE Guideline). "
     "Do not state a diagnosis. If no evidence was retrieved, say so plainly."
 )
 
@@ -37,10 +38,27 @@ class MedicalRagAgent(BaseAgent):
                 started_at=started,
             )
 
-        query = self._build_query(reasoning, payload.get("patient_data") or {})
+        patient_data = payload.get("patient_data") or {}
+        query = self._build_query(reasoning, patient_data)
+
+        # Detect condition filter if clear
+        suspected_pathways = reasoning.get("suspected_pathways", [])
+        condition_filter = suspected_pathways[0] if (len(suspected_pathways) == 1) else None
 
         try:
-            documents = self._retriever.retrieve(query)
+            # Query approved guidelines only
+            documents = self._retriever.retrieve(
+                query=query,
+                condition=condition_filter,
+                allowed_agent="clinical_reasoning_agent",
+                governance_status="approved",
+            )
+            # If strictly filtered by condition returned 0, retrieve broadly across approved guidelines
+            if not documents and condition_filter:
+                documents = self._retriever.retrieve(
+                    query=query,
+                    governance_status="approved",
+                )
         except Exception as exc:  # noqa: BLE001 - vector store connectivity issues
             return AgentResult.fail(self.name, ErrorCode.RETRIEVAL_FAILED, str(exc), recoverable=True, started_at=started)
 

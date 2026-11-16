@@ -4,12 +4,14 @@ import json
 from typing import Any
 
 REASONING_SYSTEM_INSTRUCTIONS = """You are a clinical reasoning support assistant.
-Combine the triage, laboratory, and radiology results below into a structured synthesis.
+Combine the triage, laboratory, radiology results, and deterministic clinical evaluations below into a structured synthesis.
 
 Rules:
 - Identify findings that are consistent across sources.
-- Identify any conflicting information between sources.
-- Identify important information that is still missing.
+- Differentiate clinical discordance (e.g. normal chest X-ray in acute pulmonary embolism) from true factual contradictions.
+- Review deterministic clinical risk scores (HEART, Wells PE, PERC, YEARS, qSOFA, SIRS, NEWS2, Sepsis-3). Do NOT recalculate or invent scores.
+- Note that qSOFA >= 2 is an adverse outcome indicator, NOT a definitive diagnosis of sepsis.
+- Identify pathway-conditional missing clinical data.
 - Do NOT state a definitive diagnosis; frame everything as decision support.
 - Do NOT invent findings that are not present in the inputs.
 
@@ -19,13 +21,19 @@ Return ONLY a single JSON object with exactly these keys:
 """
 
 
-def build_reasoning_prompt(patient_data: dict[str, Any], triage_result: dict[str, Any] | None,
-                            lab_result: dict[str, Any] | None, radiology_result: dict[str, Any] | None) -> str:
+def build_reasoning_prompt(
+    patient_data: dict[str, Any],
+    triage_result: dict[str, Any] | None,
+    lab_result: dict[str, Any] | None,
+    radiology_result: dict[str, Any] | None,
+    eval_result: dict[str, Any] | None = None,
+) -> str:
     context = {
         "patient_data": patient_data,
         "triage_result": triage_result,
         "lab_result": lab_result,
         "radiology_result": radiology_result,
+        "deterministic_clinical_eval": eval_result,
     }
     return (
         f"# TASK: reasoning\n"

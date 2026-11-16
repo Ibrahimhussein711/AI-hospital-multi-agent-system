@@ -63,12 +63,7 @@ async def submit_case_with_image(
 
 @router.post("/cases/stream", tags=["cases"])
 async def submit_case_stream(submission: CaseSubmission, workflow: ClinicalWorkflow = Depends(get_workflow)):
-    """Server-Sent Events stream of pipeline progress.
-
-    Not part of the original project plan — added so the frontend can show
-    each agent lighting up live instead of a single opaque spinner while the
-    whole multi-agent run completes.
-    """
+    """Server-Sent Events stream of pipeline progress."""
     state = new_state(submission.patient)
 
     def event_stream():
@@ -92,9 +87,27 @@ def list_knowledge_base_documents(
 ) -> dict[str, Any]:
     kb_dir = Path(__file__).resolve().parent.parent.parent / "data" / "knowledge_base"
     docs = []
+
+    # Load register
+    reg_file = kb_dir / "00_Source_Register" / "source_register.json"
+    register_map = {}
+    if reg_file.is_file():
+        try:
+            reg_data = json.loads(reg_file.read_text(encoding="utf-8"))
+            for doc in reg_data.get("documents", []):
+                if doc.get("file_name"):
+                    register_map[doc["file_name"]] = doc
+                if doc.get("doc_id"):
+                    register_map[doc["doc_id"]] = doc
+        except Exception:
+            pass
+
     if kb_dir.exists():
-        for f in sorted(kb_dir.iterdir()):
+        # Search all folders recursively, excluding registers and superseded archives
+        for f in sorted(kb_dir.rglob("*")):
             if f.is_file() and f.suffix.lower() in {".md", ".txt", ".pdf"}:
+                if "00_Source_Register" in str(f) or "99_Superseded_Archive" in str(f):
+                    continue
                 stat = f.stat()
                 try:
                     content = f.read_text(encoding="utf-8", errors="ignore")
@@ -103,13 +116,27 @@ def list_knowledge_base_documents(
                 except Exception:
                     sections = []
                     preview = ""
+
+                reg_info = register_map.get(f.name, {})
+
                 docs.append({
                     "filename": f.name,
+                    "rel_path": str(f.relative_to(kb_dir)).replace("\\", "/"),
+                    "doc_id": reg_info.get("doc_id", f.stem.upper()),
+                    "issuing_organization": reg_info.get("issuing_organization", "Medical Authority"),
+                    "guideline_version": reg_info.get("guideline_version", "1.0"),
+                    "publication_year": reg_info.get("publication_year", 2026),
+                    "governance_status": reg_info.get("governance_status", "approved"),
+                    "condition": reg_info.get("condition", "General"),
+                    "document_type": reg_info.get("document_type", "guideline"),
+                    "source_url": reg_info.get("source_url", ""),
+                    "sha256": reg_info.get("sha256", ""),
                     "size_bytes": stat.st_size,
                     "modified_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                     "sections": sections,
                     "preview": preview,
                 })
+
     try:
         kb_size = workflow.rag_agent._retriever.knowledge_base_size()
     except Exception:
@@ -123,18 +150,26 @@ def list_knowledge_base_documents(
     }
 
 
-@router.get("/knowledge-base/documents/{filename}", tags=["knowledge_base"])
+@router.get("/knowledge-base/documents/{filename:path}", tags=["knowledge_base"])
 def get_knowledge_base_document(filename: str) -> dict[str, Any]:
     kb_dir = (Path(__file__).resolve().parent.parent.parent / "data" / "knowledge_base").resolve()
     target = (kb_dir / filename).resolve()
-    if not target.is_relative_to(kb_dir) or not target.exists() or not target.is_file():
-        raise HTTPException(status_code=404, detail="Document not found")
+
+    # If direct resolution fails, search recursively
+    if not (target.is_relative_to(kb_dir) and target.exists() and target.is_file()):
+        matches = [f for f in kb_dir.rglob(Path(filename).name) if f.is_file()]
+        if matches:
+            target = matches[0]
+        else:
+            raise HTTPException(status_code=404, detail="Document not found")
+
     try:
         content = target.read_text(encoding="utf-8", errors="ignore")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not read document: {exc}") from exc
     return {
         "filename": target.name,
+        "rel_path": str(target.relative_to(kb_dir)).replace("\\", "/"),
         "size_bytes": target.stat().st_size,
         "content": content,
     }
@@ -177,6 +212,16 @@ def _json_safe(update: dict[str, Any]) -> dict[str, Any]:
 
 
 def _state_to_response(state: dict[str, Any]) -> CaseResponse:
+    # Try extracting from top-level or from reasoning/final data
+    reasoning_data = (state.get("clinical_reasoning") or {}).get("data") or {}
+    final_data = (state.get("final_response") or {}).get("data") or {}
+
+    det_scores = state.get("deterministic_scores") or reasoning_data.get("deterministic_scores")
+    disc_analysis = state.get("discordance_analysis") or reasoning_data.get("discordance_analysis")
+    missing_data = state.get("missing_pathway_data") or reasoning_data.get("missing_pathway_data")
+    sbar = state.get("sbar_handoff") or final_data.get("sbar_handoff")
+    ev_cites = state.get("evidence_citations") or state.get("rag_context") or final_data.get("evidence")
+
     return CaseResponse(
         case_id=state.get("case_id", "unknown"),
         triage_result=state.get("triage_result"),
@@ -185,6 +230,11 @@ def _state_to_response(state: dict[str, Any]) -> CaseResponse:
         clinical_reasoning=state.get("clinical_reasoning"),
         rag_result=state.get("rag_result"),
         final_response=state.get("final_response"),
+        deterministic_scores=det_scores,
+        discordance_analysis=disc_analysis,
+        missing_pathway_data=missing_data,
+        evidence_citations=ev_cites,
+        sbar_handoff=sbar,
         trace=state.get("trace", []),
         errors=state.get("errors", []),
     )

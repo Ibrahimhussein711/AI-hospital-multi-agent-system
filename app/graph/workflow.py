@@ -1,5 +1,4 @@
-"""
-The LangGraph workflow (docs/architecture.md #2, #9-11).
+"""The LangGraph workflow (docs/architecture.md #2, #9-11).
 
 Triage, Lab, and Radiology run as parallel branches fanning out from a
 single entry node (they depend only on the original patient input), then
@@ -47,13 +46,7 @@ def _trace_entry(node: str, result: dict[str, Any]) -> dict[str, Any]:
 
 
 def _make_node(agent: BaseAgent, state_key: str, input_keys: list[str]) -> Callable[[ClinicalState], dict[str, Any]]:
-    """Builds a LangGraph node function for a single-result agent.
-
-    `input_keys` names which ClinicalState fields to hand the agent as its
-    payload (e.g. Clinical Reasoning needs triage/lab/radiology results;
-    Triage/Lab/Radiology need only patient_data). Every image byte payload
-    is passed through separately since it doesn't live in serializable state.
-    """
+    """Builds a LangGraph node function for a single-result agent."""
 
     def node(state: ClinicalState) -> dict[str, Any]:
         payload = {key: state.get(key) for key in input_keys}
@@ -74,12 +67,7 @@ def _make_node(agent: BaseAgent, state_key: str, input_keys: list[str]) -> Calla
 
 
 class ClinicalWorkflow:
-    """Builds and runs the compiled LangGraph app.
-
-    Constructed once (see app/api/deps.py) and reused across requests —
-    model/vector-store clients are expensive to create and are safe to
-    share across concurrent requests since agents are stateless per-call.
-    """
+    """Builds and runs the compiled LangGraph app."""
 
     def __init__(self, settings: Settings | None = None):
         self._settings = settings or get_settings()
@@ -105,19 +93,9 @@ class ClinicalWorkflow:
         graph.add_node("triage", _make_node(self.triage_agent, "triage_result", ["patient_data"]))
         graph.add_node("lab", _make_node(self.lab_agent, "lab_result", ["patient_data"]))
         graph.add_node("radiology", _make_node(self.radiology_agent, "radiology_result", ["patient_data"]))
-        graph.add_node(
-            "reasoning",
-            _make_node(self.reasoning_agent, "clinical_reasoning",
-                       ["patient_data", "triage_result", "lab_result", "radiology_result"]),
-        )
-        graph.add_node(
-            "medical_rag",
-            self._medical_rag_node,
-        )
-        graph.add_node(
-            "final",
-            _make_node(self.final_agent, "final_response", ["patient_data", "clinical_reasoning", "rag_context"]),
-        )
+        graph.add_node("reasoning", self._reasoning_node)
+        graph.add_node("medical_rag", self._medical_rag_node)
+        graph.add_node("final", self._final_node)
 
         graph.add_edge(START, "triage")
         graph.add_edge(START, "lab")
@@ -131,18 +109,63 @@ class ClinicalWorkflow:
 
         return graph.compile()
 
+    def _reasoning_node(self, state: ClinicalState) -> dict[str, Any]:
+        payload = {
+            "patient_data": state.get("patient_data"),
+            "triage_result": state.get("triage_result"),
+            "lab_result": state.get("lab_result"),
+            "radiology_result": state.get("radiology_result"),
+        }
+        result = self.reasoning_agent.run(payload)
+        result_dict = result.model_dump(mode="json")
+        data = result_dict.get("data") or {}
+
+        update: dict[str, Any] = {
+            "clinical_reasoning": result_dict,
+            "deterministic_scores": data.get("deterministic_scores"),
+            "discordance_analysis": data.get("discordance_analysis"),
+            "missing_pathway_data": data.get("missing_pathway_data"),
+            "trace": [_trace_entry(self.reasoning_agent.name, result_dict)],
+        }
+        if result_dict["status"] == "error":
+            update["errors"] = [{"node": self.reasoning_agent.name, **result_dict["errors"][0]}]
+        return update
+
     def _medical_rag_node(self, state: ClinicalState) -> dict[str, Any]:
-        payload = {"patient_data": state.get("patient_data"), "clinical_reasoning": state.get("clinical_reasoning")}
+        # Unpack the clinical_reasoning data dictionary for the query
+        reasoning_data = (state.get("clinical_reasoning") or {}).get("data") or {}
+        payload = {"patient_data": state.get("patient_data"), "clinical_reasoning": reasoning_data}
         result = self.rag_agent.run(payload)
         result_dict = result.model_dump(mode="json")
         documents = (result_dict.get("data") or {}).get("documents", [])
         update: dict[str, Any] = {
             "rag_result": result_dict,
             "rag_context": documents,
+            "evidence_citations": documents,
             "trace": [_trace_entry(self.rag_agent.name, result_dict)],
         }
         if result_dict["status"] == "error":
             update["errors"] = [{"node": self.rag_agent.name, **result_dict["errors"][0]}]
+        return update
+
+    def _final_node(self, state: ClinicalState) -> dict[str, Any]:
+        reasoning_data = (state.get("clinical_reasoning") or {}).get("data") or {}
+        payload = {
+            "patient_data": state.get("patient_data"),
+            "clinical_reasoning": reasoning_data,
+            "rag_context": state.get("rag_context"),
+        }
+        result = self.final_agent.run(payload)
+        result_dict = result.model_dump(mode="json")
+        final_data = result_dict.get("data") or {}
+
+        update: dict[str, Any] = {
+            "final_response": result_dict,
+            "sbar_handoff": final_data.get("sbar_handoff"),
+            "trace": [_trace_entry(self.final_agent.name, result_dict)],
+        }
+        if result_dict["status"] == "error":
+            update["errors"] = [{"node": self.final_agent.name, **result_dict["errors"][0]}]
         return update
 
     def run(self, state: ClinicalState) -> ClinicalState:
@@ -152,10 +175,4 @@ class ClinicalWorkflow:
         return final_state
 
     def stream(self, state: ClinicalState):
-        """Yields (node_name, state_update) as each LangGraph superstep completes.
-
-        Used by the streaming API endpoint (SSE) so the frontend can light
-        up each stage of the pipeline as it finishes, rather than waiting
-        for the entire multi-agent run before showing anything.
-        """
         yield from self._graph.stream(state, stream_mode="updates")
