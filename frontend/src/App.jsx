@@ -5,6 +5,7 @@ import PipelineRail from './components/PipelineRail.jsx';
 import PatientForm from './components/PatientForm.jsx';
 import ResultsPanel from './components/ResultsPanel.jsx';
 import KnowledgeBaseModal from './components/KnowledgeBaseModal.jsx';
+import SplashScreen from './components/SplashScreen.jsx';
 
 const INITIAL_FORM = {
   age: '',
@@ -33,6 +34,7 @@ export default function App() {
   const [stages, setStages] = useState({});
   const [finalState, setFinalState] = useState(null);
   const [isKBOpen, setIsKBOpen] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
 
   // Apply dark / light class to <html> element
   useEffect(() => {
@@ -241,6 +243,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
+      {showSplash && (
+        <SplashScreen
+          theme={theme}
+          onFinish={() => setShowSplash(false)}
+        />
+      )}
+
       {/* Background ambient radial glow matched to Medora Burgundy & Slate */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
         <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-rose-500/10 dark:bg-rose-900/20 blur-3xl animate-pulse" />
