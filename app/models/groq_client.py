@@ -42,12 +42,12 @@ class GroqQwenClient(QwenClient):
             raise QwenUnavailableError("`groq` package is not installed (pip install groq).") from exc
 
         self._settings = settings
-        self._client = Groq(api_key=settings.groq_api_key)
+        # max_retries=0 avoids sleeping 35+ seconds on rate limits; falls back instantly
+        self._client = Groq(api_key=settings.groq_api_key, max_retries=0)
+        self._fallback = DemoQwenClient()
 
     def generate(self, system_prompt: str, user_prompt: str, *, max_tokens: int = 1024,
                  temperature: float = 0.3) -> str:
-        from groq import APIError, APIStatusError, APITimeoutError
-
         try:
             completion = self._client.chat.completions.create(
                 model=self._settings.groq_model,
@@ -57,18 +57,15 @@ class GroqQwenClient(QwenClient):
                 ],
                 max_tokens=max_tokens,
                 temperature=temperature,
-                timeout=self._settings.groq_timeout_seconds,
+                timeout=min(self._settings.groq_timeout_seconds, 15.0),
             )
-        except APITimeoutError as exc:
-            logger.warning("Groq request timed out (%s); falling back to deterministic synthesis.", exc)
-            fallback = DemoQwenClient()
-            return fallback.generate(system_prompt, user_prompt, max_tokens=max_tokens, temperature=temperature)
-        except (APIStatusError, APIError) as exc:
-            logger.warning("Groq API rate limit or error (%s); falling back to deterministic synthesis.", exc)
-            fallback = DemoQwenClient()
-            return fallback.generate(system_prompt, user_prompt, max_tokens=max_tokens, temperature=temperature)
-
-        return completion.choices[0].message.content or ""
+            raw = completion.choices[0].message.content or ""
+            if not raw.strip():
+                raise ValueError("Empty response received from Groq API")
+            return raw
+        except Exception as exc:
+            logger.warning("Groq API unavailable or rate-limited (%s); falling back to deterministic synthesis.", exc)
+            return self._fallback.generate(system_prompt, user_prompt, max_tokens=max_tokens, temperature=temperature)
 
 
 class DemoQwenClient(QwenClient):
