@@ -12,7 +12,7 @@ const NODES_CONFIG = [
 
 export default function PipelineRail({ stages }) {
   return (
-    <section className="p-5 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-sm mb-7 transition-all duration-300">
+    <section className="p-5 rounded-2xl bg-white/85 dark:bg-slate-900/85 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 shadow-sm mb-7 transition-colors duration-150">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <GitCommit className="w-4 h-4 text-rose-700 dark:text-rose-400 rotate-90" />
@@ -20,7 +20,7 @@ export default function PipelineRail({ stages }) {
             Medora Neural Multi-Agent Flow
           </h2>
         </div>
-        <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
+        <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
           LangGraph 6-Node Architecture
         </span>
       </div>
@@ -35,14 +35,14 @@ export default function PipelineRail({ stages }) {
           return (
             <div
               key={node.id}
-              className={`relative flex flex-col justify-between p-3.5 rounded-xl border transition-all overflow-hidden ${
+              className={`relative flex flex-col justify-between p-3.5 rounded-xl border transition-all duration-200 overflow-hidden ${
                 isRunning
-                  ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-600 dark:border-rose-500 shadow-lg shadow-rose-500/10 -translate-y-0.5'
+                  ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-600 dark:border-rose-500 shadow-md shadow-rose-500/10 -translate-y-0.5'
                   : isDone
-                  ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-400/60 dark:border-emerald-500/40'
+                  ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-400/60 dark:border-emerald-500/40 hover:-translate-y-0.5 hover:shadow-xs'
                   : isError
                   ? 'bg-rose-100 dark:bg-rose-950/40 border-rose-500'
-                  : 'bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800 opacity-80'
+                  : 'bg-slate-50/80 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 hover:-translate-y-0.5'
               }`}
             >
               {isRunning && (

@@ -53,22 +53,28 @@ export default function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // Health check
+  // Periodic health check with auto-recovery
   useEffect(() => {
+    let isMounted = true;
     async function checkHealth() {
       try {
         const res = await fetch('/api/v1/health');
         if (res.ok) {
           const data = await res.json();
-          setHealth(data);
+          if (isMounted) setHealth(data);
         } else {
-          setHealth({ status: 'error' });
+          if (isMounted) setHealth({ status: 'error' });
         }
       } catch (err) {
-        setHealth({ status: 'error' });
+        if (isMounted) setHealth({ status: 'error' });
       }
     }
     checkHealth();
+    const interval = setInterval(checkHealth, 8000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
   }, []);
 
   const resetAll = () => {
@@ -250,7 +256,7 @@ export default function App() {
         />
       )}
 
-      {/* Background ambient radial glow - Hardware accelerated with static GPU layers */}
+      {/* Clean ambient radial glow */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
         <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-rose-500/10 dark:bg-rose-900/20 blur-3xl transform-gpu" />
         <div className="absolute -bottom-32 -right-32 w-[32rem] h-[32rem] rounded-full bg-slate-400/10 dark:bg-slate-800/25 blur-3xl transform-gpu" />

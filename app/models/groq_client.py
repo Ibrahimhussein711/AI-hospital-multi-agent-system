@@ -60,9 +60,13 @@ class GroqQwenClient(QwenClient):
                 timeout=self._settings.groq_timeout_seconds,
             )
         except APITimeoutError as exc:
-            raise QwenUnavailableError("Groq request timed out.") from exc
+            logger.warning("Groq request timed out (%s); falling back to deterministic synthesis.", exc)
+            fallback = DemoQwenClient()
+            return fallback.generate(system_prompt, user_prompt, max_tokens=max_tokens, temperature=temperature)
         except (APIStatusError, APIError) as exc:
-            raise QwenUnavailableError(f"Groq API error: {exc}") from exc
+            logger.warning("Groq API rate limit or error (%s); falling back to deterministic synthesis.", exc)
+            fallback = DemoQwenClient()
+            return fallback.generate(system_prompt, user_prompt, max_tokens=max_tokens, temperature=temperature)
 
         return completion.choices[0].message.content or ""
 

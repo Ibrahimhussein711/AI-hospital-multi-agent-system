@@ -95,7 +95,11 @@ export default function PresetsBar({ onSelectPreset }) {
   return (
     <div className="flex items-center gap-3 mb-6 flex-wrap">
       <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
-        <Zap className="w-4 h-4 text-rose-700 dark:text-rose-400 fill-current" />
+        <span className="relative flex h-2 w-2 mr-0.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600 dark:bg-rose-500" />
+        </span>
+        <Zap className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400 fill-current" />
         <span>Sample Cases:</span>
       </div>
       {PRESETS.map((p) => (
@@ -103,9 +107,9 @@ export default function PresetsBar({ onSelectPreset }) {
           key={p.id}
           type="button"
           onClick={() => onSelectPreset(p.data)}
-          className="group flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-rose-700 dark:hover:border-rose-500 shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+          className="group relative flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm border border-slate-200 dark:border-slate-800 hover:border-rose-600 dark:hover:border-rose-500 hover:shadow-md hover:shadow-rose-950/10 shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
         >
-          <span className="text-base">{p.icon}</span>
+          <span className="text-base group-hover:scale-110 transition-transform duration-200">{p.icon}</span>
           <div className="text-left">
             <div className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-rose-700 dark:group-hover:text-rose-400 transition-colors">
               {p.title}
