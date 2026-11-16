@@ -202,6 +202,17 @@ export default function App() {
             if (!dataLine) continue;
             const payload = JSON.parse(dataLine.slice(5).trim());
             if (payload.node) {
+              const nodeLabels = {
+                triage: 'Triage Agent assessing clinical urgency & red flags...',
+                lab: 'Lab Analyzer checking biomarker thresholds...',
+                radiology: 'Radiology reviewing imaging findings...',
+                clinical_reasoning: 'Synthesizing clinical reasoning & deterministic risk scores...',
+                medical_rag: 'Medical RAG retrieving approved guidelines from Qdrant...',
+                final: 'Final Synthesis preparing executive report & SBAR handoff...',
+              };
+              if (nodeLabels[payload.node]) {
+                setStatusMessage(nodeLabels[payload.node]);
+              }
               const update = payload.update || {};
               Object.assign(state, update);
               for (const [key, value] of Object.entries(update)) {
@@ -282,7 +293,13 @@ export default function App() {
             statusMessage={statusMessage}
             errorMessage={errorMessage}
           />
-          <ResultsPanel finalState={finalState} onReset={resetAll} />
+          <ResultsPanel
+            finalState={finalState}
+            isAnalyzing={isAnalyzing}
+            statusMessage={statusMessage}
+            stages={stages}
+            onReset={resetAll}
+          />
         </div>
       </div>
 

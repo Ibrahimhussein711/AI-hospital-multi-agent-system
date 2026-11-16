@@ -19,11 +19,138 @@ import {
   Info,
 } from 'lucide-react';
 
-export default function ResultsPanel({ finalState, onReset }) {
+export default function ResultsPanel({ finalState, isAnalyzing, statusMessage, stages, onReset }) {
   const [activeTab, setActiveTab] = useState('plan');
   const [copied, setCopied] = useState(false);
   const [sbarCopied, setSbarCopied] = useState(false);
 
+  // 1. Live Pulses State during active multi-agent evaluation
+  if (isAnalyzing) {
+    return (
+      <div className="p-8 sm:p-12 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm min-h-[640px] flex flex-col items-center justify-center text-center transition-all duration-300 relative overflow-hidden select-none">
+        <style>{`
+          @keyframes ecg-live-sweep {
+            0% { stroke-dashoffset: 280; }
+            100% { stroke-dashoffset: 0; }
+          }
+          @keyframes cardiac-live-heartbeat {
+            0%, 100% { transform: scale(0.96); }
+            15% { transform: scale(1.08); }
+            28% { transform: scale(0.98); }
+            42% { transform: scale(1.12); }
+            65% { transform: scale(0.96); }
+          }
+          @keyframes pulse-ring-live {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(1.8); opacity: 0; }
+          }
+          .animate-ecg-live {
+            stroke-dasharray: 280;
+            animation: ecg-live-sweep 2.2s linear infinite;
+          }
+          .animate-cardiac-box {
+            animation: cardiac-live-heartbeat 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+          }
+          .animate-ring-live {
+            animation: pulse-ring-live 1.8s ease-out infinite;
+          }
+        `}</style>
+
+        {/* Soft Ambient Glow */}
+        <div className="absolute w-72 h-72 rounded-full bg-rose-600/15 dark:bg-rose-500/20 blur-3xl transform-gpu pointer-events-none animate-pulse" />
+
+        {/* Center Live Cardiac Box with Expanding Pulse Rings */}
+        <div className="relative mb-6 flex items-center justify-center">
+          <div className="absolute w-20 h-20 rounded-2xl border border-rose-500/40 animate-ring-live pointer-events-none" />
+          <div className="relative w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 flex items-center justify-center text-rose-600 dark:text-rose-400 shadow-md shadow-rose-900/10 animate-cardiac-box">
+            <Activity className="w-8 h-8 stroke-[2.2]" />
+          </div>
+        </div>
+
+        {/* Live SVG Animated ECG Telemetry Waveform */}
+        <div className="w-64 sm:w-72 h-8 mb-5 text-rose-600 dark:text-rose-400">
+          <svg
+            className="w-full h-full overflow-visible"
+            viewBox="0 0 140 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M 0 12 L 20 12 L 25 9 L 30 12 L 40 12 L 43 17 L 48 2 L 53 22 L 57 12 L 70 12 L 75 8 L 82 12 L 105 12 L 108 17 L 113 2 L 118 22 L 122 12 L 140 12"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="animate-ecg-live"
+            />
+          </svg>
+        </div>
+
+        {/* Live Status Header */}
+        <div className="flex items-center gap-2 mb-2">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600" />
+          </span>
+          <h3 className="text-xs font-extrabold tracking-wider uppercase text-rose-700 dark:text-rose-400 font-mono">
+            Live Clinical Telemetry Active
+          </h3>
+        </div>
+
+        <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1 max-w-md">
+          {statusMessage || 'Synthesizing Multi-Agent Clinical Evaluation...'}
+        </h4>
+
+        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed mb-6">
+          Calculating deterministic risk scores (HEART, Wells, YEARS, Sepsis-3) and retrieving peer-reviewed guidelines.
+        </p>
+
+        {/* Real-time Agent Progress Badges */}
+        {stages && (
+          <div className="flex items-center gap-2 flex-wrap justify-center max-w-md pt-4 border-t border-slate-100 dark:border-slate-800">
+            {['triage', 'lab', 'radiology', 'clinical_reasoning', 'medical_rag', 'final'].map((st) => {
+              const state = stages[st];
+              const isDone = state?.status === 'success';
+              const isRunning = state?.status === 'running';
+              const labelMap = {
+                triage: 'Triage',
+                lab: 'Lab',
+                radiology: 'Radiology',
+                clinical_reasoning: 'Reasoning',
+                medical_rag: 'Medical RAG',
+                final: 'Final',
+              };
+              return (
+                <div
+                  key={st}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono border transition-all duration-200 ${
+                    isDone
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                      : isRunning
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 animate-pulse'
+                      : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 text-slate-400'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isDone
+                        ? 'bg-emerald-500'
+                        : isRunning
+                        ? 'bg-rose-500 animate-ping'
+                        : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>{labelMap[st]}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // 2. Idle State before any case input
   if (!finalState || (!finalState.final_response && !finalState.triage_result)) {
     return (
       <div className="p-12 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm min-h-[640px] flex flex-col items-center justify-center text-center transition-all duration-300">
