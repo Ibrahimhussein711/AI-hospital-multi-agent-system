@@ -242,7 +242,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-150">
       {showSplash && (
         <SplashScreen
           theme={theme}
@@ -250,10 +250,10 @@ export default function App() {
         />
       )}
 
-      {/* Background ambient radial glow matched to Medora Burgundy & Slate */}
+      {/* Background ambient radial glow - Hardware accelerated with static GPU layers */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-rose-500/10 dark:bg-rose-900/20 blur-3xl animate-pulse" />
-        <div className="absolute -bottom-32 -right-32 w-[32rem] h-[32rem] rounded-full bg-slate-400/10 dark:bg-slate-800/25 blur-3xl" />
+        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-rose-500/10 dark:bg-rose-900/20 blur-3xl transform-gpu" />
+        <div className="absolute -bottom-32 -right-32 w-[32rem] h-[32rem] rounded-full bg-slate-400/10 dark:bg-slate-800/25 blur-3xl transform-gpu" />
       </div>
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-6">

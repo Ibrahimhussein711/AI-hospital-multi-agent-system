@@ -5,13 +5,13 @@ export default function SplashScreen({ theme, onFinish }) {
   const isDark = theme === 'dark';
 
   useEffect(() => {
-    // Show splash for 2.2s then fade out smoothly into the dashboard
+    // 2.0 seconds display then smooth fade-out
     const timer = setTimeout(() => {
       setIsFadingOut(true);
       setTimeout(() => {
         if (onFinish) onFinish();
-      }, 700);
-    }, 2200);
+      }, 450);
+    }, 2000);
 
     return () => clearTimeout(timer);
   }, [onFinish]);
@@ -20,98 +20,113 @@ export default function SplashScreen({ theme, onFinish }) {
     setIsFadingOut(true);
     setTimeout(() => {
       if (onFinish) onFinish();
-    }, 400);
+    }, 250);
   };
 
   return (
     <div
       onClick={handleSkip}
-      className={`fixed inset-0 z-50 flex items-center justify-center cursor-pointer select-none transition-all duration-700 ease-in-out ${
-        isDark ? 'bg-slate-950 text-white' : 'bg-white text-slate-900'
+      className={`fixed inset-0 z-50 flex items-center justify-center cursor-pointer select-none transition-opacity duration-400 ease-out transform-gpu ${
+        isDark ? 'bg-slate-950' : 'bg-white'
       } ${
-        isFadingOut
-          ? 'opacity-0 scale-105 pointer-events-none'
-          : 'opacity-100 scale-100'
+        isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
       <style>{`
-        @keyframes medora-heartbeat {
-          0% {
-            transform: scale(0.95);
-            opacity: 0.85;
-            filter: drop-shadow(0 0 12px rgba(225, 29, 72, 0.2));
+        @keyframes medora-cardiac {
+          0%, 100% {
+            transform: scale3d(0.96, 0.96, 1);
           }
-          15% {
-            transform: scale(1.05);
-            opacity: 1;
-            filter: drop-shadow(0 0 35px rgba(225, 29, 72, 0.65));
+          14% {
+            transform: scale3d(1.06, 1.06, 1);
           }
           28% {
-            transform: scale(0.98);
-            opacity: 0.9;
-            filter: drop-shadow(0 0 18px rgba(225, 29, 72, 0.3));
+            transform: scale3d(0.98, 0.98, 1);
           }
           42% {
-            transform: scale(1.08);
-            opacity: 1;
-            filter: drop-shadow(0 0 45px rgba(225, 29, 72, 0.75));
+            transform: scale3d(1.08, 1.08, 1);
           }
-          65% {
-            transform: scale(0.95);
-            opacity: 0.85;
-            filter: drop-shadow(0 0 15px rgba(225, 29, 72, 0.25));
-          }
-          100% {
-            transform: scale(0.95);
-            opacity: 0.85;
-            filter: drop-shadow(0 0 12px rgba(225, 29, 72, 0.2));
+          62% {
+            transform: scale3d(0.96, 0.96, 1);
           }
         }
-        @keyframes pulse-ring {
-          0% {
-            transform: scale(0.7);
-            opacity: 0.5;
+
+        @keyframes aura-cardiac {
+          0%, 100% {
+            transform: scale3d(0.85, 0.85, 1);
+            opacity: 0.3;
           }
-          50% {
-            transform: scale(1.25);
-            opacity: 0.18;
+          14% {
+            transform: scale3d(1.2, 1.2, 1);
+            opacity: 0.8;
+          }
+          28% {
+            transform: scale3d(0.95, 0.95, 1);
+            opacity: 0.4;
+          }
+          42% {
+            transform: scale3d(1.3, 1.3, 1);
+            opacity: 0.9;
+          }
+          62% {
+            transform: scale3d(0.85, 0.85, 1);
+            opacity: 0.3;
+          }
+        }
+
+        @keyframes ripple-ring {
+          0% {
+            transform: scale3d(0.65, 0.65, 1);
+            opacity: 0.55;
           }
           100% {
-            transform: scale(1.6);
+            transform: scale3d(1.55, 1.55, 1);
             opacity: 0;
           }
         }
-        .animate-medora-load {
-          animation: medora-heartbeat 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+
+        .animate-cardiac-logo {
+          animation: medora-cardiac 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+          will-change: transform;
         }
-        .animate-ring-expand {
-          animation: pulse-ring 2s ease-out infinite;
+
+        .animate-cardiac-aura {
+          animation: aura-cardiac 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+          will-change: transform, opacity;
+        }
+
+        .animate-ripple-ring {
+          animation: ripple-ring 1.8s ease-out infinite;
+          will-change: transform, opacity;
         }
       `}</style>
 
-      {/* Ambient Medical Glow */}
-      <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
+      {/* Hardware-accelerated ambient glowing aura */}
+      <div className="relative flex items-center justify-center pointer-events-none">
+        {/* Soft radial pulse backdrop */}
         <div
-          className={`w-[450px] h-[450px] rounded-full blur-3xl transition-opacity duration-1000 ${
-            isDark ? 'bg-rose-900/25 opacity-70' : 'bg-rose-500/15 opacity-80'
-          } animate-pulse`}
-          style={{ animationDuration: '2s' }}
+          className={`absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full blur-3xl transform-gpu animate-cardiac-aura pointer-events-none ${
+            isDark ? 'bg-rose-600/35' : 'bg-rose-500/25'
+          }`}
         />
-        {/* Expanding heartbeat ripple ring */}
-        <div
-          className={`absolute w-72 h-72 rounded-full border ${
-            isDark ? 'border-rose-500/30' : 'border-rose-400/40'
-          } animate-ring-expand pointer-events-none`}
-        />
-      </div>
 
-      {/* Centered Logo with Loading Cardiac Pulse */}
-      <div className="relative z-10 flex items-center justify-center p-4">
-        <img
-          src={isDark ? '/medora-logo-dark.png' : '/medora-logo.png'}
-          alt="Medora Logo"
-          className="w-56 sm:w-64 md:w-80 object-contain select-none animate-medora-load"
+        {/* Expanding heartbeat medical ripple */}
+        <div
+          className={`absolute w-72 h-72 rounded-full border transform-gpu animate-ripple-ring pointer-events-none ${
+            isDark ? 'border-rose-500/30' : 'border-rose-400/40'
+          }`}
         />
+
+        {/* Center Logo with Pure GPU scale3d animation */}
+        <div className="relative z-10 p-6 flex items-center justify-center">
+          <img
+            src={isDark ? '/medora-logo-dark.png' : '/medora-logo.png'}
+            alt="Medora Logo"
+            className="w-56 sm:w-64 md:w-80 object-contain select-none transform-gpu animate-cardiac-logo"
+            loading="eager"
+            decoding="sync"
+          />
+        </div>
       </div>
     </div>
   );

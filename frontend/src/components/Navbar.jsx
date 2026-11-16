@@ -3,14 +3,14 @@ import { Moon, Sun, RefreshCw, Activity, ShieldCheck, BookOpen } from 'lucide-re
 
 export default function Navbar({ health, theme, toggleTheme, onReset, onOpenKnowledgeBase }) {
   return (
-    <header className="flex items-center justify-between px-6 py-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-800 shadow-md mb-6 transition-all duration-300">
+    <header className="flex items-center justify-between px-6 py-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-md mb-6 transition-colors duration-150">
       {/* Brand & Logo from user image - Completely flexible transparent container */}
       <div className="flex items-center gap-3.5">
         <div className="h-11 flex items-center justify-center">
           <img
             src={theme === 'dark' ? '/medora-logo-dark.png' : '/medora-logo.png'}
             alt="Medora Logo"
-            className="h-10 w-auto object-contain transition-opacity duration-200"
+            className="h-10 w-auto object-contain"
           />
         </div>
         <div>
