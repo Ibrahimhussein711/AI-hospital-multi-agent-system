@@ -13,49 +13,41 @@ A complete multi-agent clinical decision-support platform designed with LangGrap
 
 ```mermaid
 graph TD
-    START([Patient Case Input]) --> Triage[Triage Agent: MedGemma]
-    Triage --> LabGate{Has Lab Data?}
-    Triage --> RadGate{Has Imaging?}
-    
-    LabGate -- Yes --> Lab[Laboratory Agent: Range Classification + MedGemma]
-    LabGate -- No --> SkipLab[Skip Lab]
-    
-    RadGate -- Yes --> Rad[Radiology Agent: Image Preprocessing + Findings]
-    RadGate -- No --> SkipRad[Skip Radiology]
-    
-    Lab --> Clinical[Clinical Reasoning Agent: Differential Diagnosis]
-    SkipLab --> Clinical
-    Rad --> Clinical
-    SkipRad --> Clinical
-    
-    Clinical --> RAGGate{Needs Clinical Evidence?}
-    RAGGate -- Yes --> RAG[Medical RAG Agent: Qdrant Vector DB]
-    RAGGate -- No --> SkipRAG[Skip RAG]
-    
+    START([Patient Case Input]) --> Triage[Triage Agent]
+    START --> Lab[Laboratory Agent]
+    START --> Radiology[Radiology Agent]
+    Triage --> Clinical[Clinical Reasoning Agent + Deterministic Scores]
+    Lab --> Clinical
+    Radiology --> Clinical
+    Clinical --> RAG[Medical RAG Agent: Qdrant Vector DB]
     RAG --> Final[Final Synthesis Agent: Groq / Qwen]
-    SkipRAG --> Final
-    Final --> END([Structured Physician Case Summary])
+    Final --> END([Physician Case Summary + SBAR Handoff])
 ```
+
+Triage, Laboratory, and Radiology run in parallel from the initial patient
+input. Laboratory and Radiology return successful "no data provided" results
+when those inputs are absent, then fan in to Clinical Reasoning. The pipeline
+is otherwise sequential.
 
 ---
 
 ## Key Features & Capabilities
 
-1. **Zero-Setup Offline Demo Fallbacks (`DEMO_MODE=true`):**
-   Runs instantly without requiring GPUs, cloud credentials, or external API keys. Every component has a deterministic offline heuristic fallback.
+1. **Zero-Setup Offline Demo (`DEMO_MODE=true`):**
+   Runs instantly without GPUs, cloud credentials, or external API keys. MedGemma, embeddings, and Qwen each have deterministic offline backends.
 2. **Deterministic Lab Value Evaluation:**
    Laboratory values are compared deterministically against reference ranges in Python before contextual model interpretation, preventing LLM arithmetic hallucinations.
 3. **Radiology Image Preprocessing & Validation:**
    Validates image format, dimensions, size limits (up to 10MB), and content types before passing to vision backends.
 4. **Semantic Vector Search (Qdrant):**
-   Full RAG retrieval pipeline with sha256-based idempotent chunking, local/sentence-transformers embeddings, and Qdrant vector database (supports both local embedded mode and remote cluster).
-5. **Real Model Integrations:**
-   - **MedGemma**: Supports local HuggingFace (`google/medgemma-4b-it`), HuggingFace Inference API, and local Ollama.
-   - **Groq**: High-speed LLM inference using Qwen / Llama models.
+   Full RAG retrieval pipeline with sha256-based idempotent chunking, local/sentence-transformers embeddings, and Qdrant (embedded local mode or a remote cluster).
+5. **Model Backends:**
+   - **MedGemma**: demo heuristics, local HuggingFace (`google/medgemma-4b-it`), HuggingFace Inference API, Groq, or Ollama.
+   - **Final synthesis**: Groq Qwen, with a deterministic template fallback.
 6. **Live Step-by-Step Visualization:**
-   FastAPI SSE streaming (`POST /api/v1/cases/stream`) streams each agent's execution status to the frontend dashboard in real-time.
-7. **Swappable Dependency Injection:**
-   Run with either 100% Mock Agents, 100% Real Agents, or mixed bundles via `AgentBundle`.
+   FastAPI SSE streaming (`POST /api/v1/cases/stream`) streams each agent's execution status to the React dashboard in real time.
+7. **Environment-Swappable Backends:**
+   Configure `DEMO_MODE`, `MEDGEMMA_BACKEND`, `GROQ_API_KEY`, `EMBEDDING_BACKEND`, and `QDRANT_URL`; no code changes are required.
 
 ---
 
@@ -63,9 +55,13 @@ graph TD
 
 ### 1. Installation
 
+Requires Python 3.11+ and Node.js 18+ only if you want to rebuild the frontend.
+
 ```bash
 git clone https://github.com/Ibrahimhussein711/AI-hospital-multi-agent-system.git
 cd AI-hospital-multi-agent-system
+python3.11 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -81,49 +77,62 @@ python scripts/ingest_kb.py
 uvicorn app.main:app --reload --port 8000
 ```
 Open **http://localhost:8000** in your browser to access the interactive Clinical Dashboard:
-- Choose from preset clinical cases (e.g., Pneumonia with X-ray, Diabetic Ketoacidosis with lab panels, Tension headache) or enter custom patient vitals and symptoms.
+- Choose from preset clinical cases or enter custom patient vitals and symptoms.
 - Watch live agent-by-agent execution through SSE streaming.
-- Review triage urgency, laboratory abnormalities, imaging reads, differential diagnosis probabilities, and cited clinical evidence.
+- Review triage urgency, laboratory abnormalities, imaging reads, differential diagnosis probabilities, deterministic risk scores, and cited clinical evidence.
+
+The dashboard is served from the committed `frontend/dist` build. To rebuild it after frontend changes:
+
+```bash
+cd frontend
+npm ci
+npm run build
+```
 
 ---
 
 ## CLI Demos
 
-### Mock Agents Demo (Fast Coordinator Verification)
+### Offline Demo Backends
 ```bash
 python demo.py
 ```
+Runs one synthetic ACS case through all six agents using the deterministic
+offline backends and prints the execution trace, deterministic scores, final
+summary, and SBAR handoff.
 
-### Real Agents Demo (MedGemma, Qdrant RAG, Groq/Qwen)
+### Configured Real Backends
 ```bash
-python demo.py --real
+MEDGEMMA_BACKEND=groq GROQ_API_KEY=... python demo.py --real
 ```
+`--real` requires a non-demo `MEDGEMMA_BACKEND` and its credentials. Real
+deployments can also use `huggingface_local`, `huggingface_api`, or `ollama`.
 
 ---
 
 ## Running the Automated Test Suite
 
-Run the full pytest suite (41 tests covering graph orchestration, all 6 agents, vector RAG, and FastAPI endpoints):
+Run the full pytest suite (74 tests covering graph orchestration, all six agents, clinical scores, verification, vector RAG, and FastAPI endpoints):
 
 ```bash
-pytest -v
+pytest -q
 ```
 
-Expected output: `41 passed`.
+Expected output: `74 passed`.
 
 To run specific test modules:
 ```bash
-# Coordinator and routing tests
-pytest tests/test_graph.py -v
-
 # Individual agents
 pytest tests/test_triage.py tests/test_lab.py tests/test_radiology.py tests/test_reasoning.py -v
 
-# RAG & Qdrant vector search
-pytest tests/test_rag.py -v
+# Deterministic scores and clinical verification
+pytest tests/test_clinical_scores.py tests/test_clinical_verification.py -v
 
-# End-to-end workflow & FastAPI endpoints
-pytest tests/test_workflow.py tests/test_api.py -v
+# RAG & Qdrant vector search
+pytest tests/test_rag.py tests/test_rag_shared.py -v
+
+# End-to-end workflow, synthetic cases, and FastAPI endpoints
+pytest tests/test_workflow.py tests/test_clinical_scenarios.py tests/test_api.py -v
 ```
 
 ---
@@ -142,31 +151,22 @@ The application will be available at `http://localhost:8000` and Qdrant at `http
 ## Project Structure
 
 ```
-├── agents/             # Production Agent adapters conforming to Agent protocol
-│   ├── triage_agent.py
-│   ├── lab_agent.py
-│   ├── radiology_agent.py
-│   ├── clinical_reasoning_agent.py
-│   ├── rag_agent.py
-│   └── final_summary_agent.py
-├── app/                # Application Core & Real Backends
-│   ├── agents/         # Real agent engines (Triage, Lab, Radiology, Reasoning, RAG, Final)
-│   ├── api/            # FastAPI routes, schemas, and SSE streaming
-│   ├── graph/          # LangGraph state graph & workflow
-│   ├── models/         # MedGemma client (local/API/Ollama) & Groq client
-│   ├── rag/            # Qdrant client, chunking, embeddings & retriever
-│   ├── schemas/        # Clinical state and common schemas
-│   └── main.py         # FastAPI application entry point
-├── config/             # Configuration & environment settings
-├── data/               # Knowledge base guidelines & vector store persistence
-├── frontend/           # Single-page interactive clinical dashboard (HTML/JS/CSS)
-├── graph/              # LangGraph Supervisor (builder, conditional routing, nodes)
-├── mocks/              # Mock agents for fast offline coordinator tests
-├── schemas/            # Strict Pydantic contracts (patient data, agent IO, trace)
-├── scripts/            # CLI utilities (e.g., ingest_kb.py)
-├── services/           # Service boundary (run_patient_workflow, agent bundles)
-├── state/              # Shared HospitalState with append reducers
-├── tests/              # 41 unit and integration tests
-├── demo.py             # CLI runner with --mock and --real support
-└── docker-compose.yml  # Containerization & services setup
+├── app/
+│   ├── agents/                  # Triage, Lab, Radiology, Reasoning, RAG, Final
+│   ├── api/                     # FastAPI routes, schemas, and SSE streaming
+│   ├── clinical_scores/         # HEART, Wells/PERC/YEARS, qSOFA/SIRS/NEWS2/Sepsis-3
+│   ├── clinical_verification/   # Age boundaries, discordance, missing-data engine
+│   ├── graph/                   # LangGraph state and workflow
+│   ├── models/                  # MedGemma and Groq/Qwen clients + demo fallbacks
+│   ├── rag/                     # Qdrant, chunking, embeddings, ingestion, retrieval
+│   ├── schemas/                 # Clinical state and shared contracts
+│   ├── config.py                # Environment-driven settings
+│   └── main.py                  # FastAPI application entry point
+├── data/                        # Clinical knowledge base and local Qdrant store
+├── frontend/                    # React/Vite dashboard (dist served by FastAPI)
+├── scripts/                     # CLI utilities (ingest_kb.py)
+├── tests/                       # 74 unit and integration tests
+├── demo.py                      # End-to-end CLI demo (offline or --real)
+├── docker-compose.yml           # App + standalone Qdrant services
+└── requirements.txt
 ```

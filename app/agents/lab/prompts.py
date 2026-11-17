@@ -16,6 +16,6 @@ def build_lab_prompt(abnormal_tests: list[str], patient_context: dict[str, Any])
     return (
         f"# TASK: lab\n"
         f"{LAB_SYSTEM_INSTRUCTIONS}\n\n"
-        f"abnormal_tests (JSON): {json.dumps(abnormal_tests)}\n"
+        f"\"abnormal_tests\": {json.dumps(abnormal_tests)}\n"
         f"Relevant patient context (JSON): {json.dumps(patient_context)}\n\nJSON response:"
     )

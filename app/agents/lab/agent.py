@@ -21,11 +21,33 @@ DEFAULT_REFERENCE_RANGES: dict[str, tuple[float, float, str]] = {
     "creatinine": (0.6, 1.3, "mg/dL"),
     "glucose": (70.0, 140.0, "mg/dL"),
     "crp": (0.0, 10.0, "mg/L"),
+    "troponin": (0.0, 0.04, "ng/mL"),
+    "ckmb": (0.0, 6.3, "ng/mL"),
+    "ddimer": (0.0, 500.0, "ng/mL FEU"),
+    "lactate": (0.5, 2.0, "mmol/L"),
+}
+
+# Preset/UI and common lab names normalize to these canonical keys.
+_TEST_NAME_ALIASES: dict[str, str] = {
+    "troponini": "troponin",
+    "troponint": "troponin",
+    "hstroponin": "troponin",
+    "hstroponini": "troponin",
+    "hstroponint": "troponin",
+    "ckmb": "ckmb",
+    "ddimer": "ddimer",
+    "lactate": "lactate",
+    "serumlactate": "lactate",
 }
 
 
 def _normalize_test_name(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", name.strip().lower())
+
+
+def _canonical_test_name(name: str) -> str:
+    normalized = _normalize_test_name(name)
+    return _TEST_NAME_ALIASES.get(normalized, normalized)
 
 
 def _parse_range(range_str: str | None) -> tuple[float, float] | None:
@@ -66,7 +88,7 @@ class LabAgent(BaseAgent):
             test_raw = entry.get("test")
             if not test_raw:
                 continue
-            key = _normalize_test_name(test_raw)
+            key = _canonical_test_name(test_raw)
             value = entry.get("value")
             unit = entry.get("unit")
             range_str = entry.get("reference_range")

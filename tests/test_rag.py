@@ -46,6 +46,29 @@ def test_ingestion_and_retrieval_end_to_end(tmp_path, settings):
     assert retriever.knowledge_base_size() >= n_chunks
 
 
+def test_medical_rag_result_preserves_document_metadata():
+    from app.agents.medical_rag.schemas import MedicalRagResult
+
+    result = MedicalRagResult.model_validate({
+        "query": "chest pain",
+        "synthesis": "Evidence summary.",
+        "documents": [{
+            "text": "Troponin should be interpreted in clinical context.",
+            "source": "acs_guideline.md",
+            "score": 0.91,
+            "metadata": {
+                "doc_id": "ACS_2025",
+                "issuing_organization": "ACC/AHA",
+                "guideline_version": "2025",
+            },
+        }],
+    })
+    document = result.documents[0]
+    assert document.metadata["doc_id"] == "ACS_2025"
+    assert document.metadata["issuing_organization"] == "ACC/AHA"
+    assert document.metadata["guideline_version"] == "2025"
+
+
 def test_empty_query_returns_no_results(settings):
     retriever = MedicalRetriever(settings)
     assert retriever.retrieve("") == []

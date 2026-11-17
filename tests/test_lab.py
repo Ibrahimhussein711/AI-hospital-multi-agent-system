@@ -36,6 +36,32 @@ def test_low_value_uses_default_reference_range():
     assert result.data["findings"][0]["status"] == "low"
 
 
+def test_default_ranges_cover_cardiac_pe_and_lactate_markers():
+    agent = make_agent()
+    result = agent.run({"patient_data": {"lab_results": [
+        {"test": "Troponin I", "value": 2.8, "unit": "ng/mL"},
+        {"test": "CK-MB", "value": 32.0, "unit": "ng/mL"},
+        {"test": "D-Dimer", "value": 1850, "unit": "ng/mL"},
+        {"test": "Lactate", "value": 4.2, "unit": "mmol/L"},
+    ]}})
+    assert result.status == AgentStatus.SUCCESS
+    assert result.data["abnormal_count"] == 4
+    assert all(finding["status"] == "high" for finding in result.data["findings"])
+
+
+def test_demo_lab_interpretation_uses_abnormal_values():
+    agent = make_agent()
+    result = agent.run({"patient_data": {"lab_results": [
+        {"test": "WBC", "value": 13.1, "unit": "10^3/uL"},
+        {"test": "CRP", "value": 85, "unit": "mg/L"},
+    ]}})
+    assert result.status == AgentStatus.SUCCESS
+    assert result.data["abnormal_count"] == 2
+    assert "2 abnormal result(s) reviewed" in result.data["interpretation"]
+    assert len(result.data["findings"][0]["possible_significance"] or "") > 0
+    assert all(finding["possible_significance"] for finding in result.data["findings"])
+
+
 def test_missing_reference_range_and_unknown_test():
     agent = make_agent()
     result = agent.run({"patient_data": {"lab_results": [{"test": "SomeExoticMarker", "value": 4.2}]}})

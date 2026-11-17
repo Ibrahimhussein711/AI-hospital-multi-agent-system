@@ -114,22 +114,43 @@ class FinalAgent(BaseAgent):
         scores = clinical_reasoning.get("deterministic_scores") or {}
         if "heart_score" in scores:
             hs = scores["heart_score"]
-            score_lines.append(f"HEART Score: {hs.get('total_points', 'Incomplete')}/10 ({hs.get('risk_category', 'Incomplete')})")
+            total = hs.get("total_score")
+            if total is None:
+                score_lines.append(f"HEART Score: Incomplete ({hs.get('status', 'incomplete')})")
+            else:
+                score_lines.append(f"HEART Score: {total}/10 ({hs.get('risk_category', 'unclassified')})")
         if "wells_pe" in scores:
             w = scores["wells_pe"]
-            score_lines.append(f"Wells PE: {w.get('wells_score')} ({w.get('two_tier_probability')})")
+            score_lines.append(
+                f"Wells PE: {w.get('score', 'Incomplete')} "
+                f"({w.get('two_tier_category', 'unclassified')}; "
+                f"{w.get('three_tier_category', 'unclassified')} pretest risk)"
+            )
         if "perc_rule" in scores:
             p = scores["perc_rule"]
-            score_lines.append(f"PERC Rule: {'Applicable' if p.get('rule_applicable') else 'Not applicable (requires Low Wells < 2.0)'}")
+            if p.get("applicable"):
+                outcome = (
+                    "PE ruled out"
+                    if p.get("pe_ruled_out")
+                    else f"{p.get('criteria_met_count', 0)}/8 low-risk criteria met"
+                )
+                score_lines.append(f"PERC Rule: Applicable ({outcome})")
+            else:
+                score_lines.append("PERC Rule: Not applicable (pretest probability not low)")
         if "aha_2026_pe_category" in scores:
             cat = scores["aha_2026_pe_category"]
-            score_lines.append(f"2026 AHA PE Classification: Category {cat.get('category')} ({cat.get('description')})")
+            title = cat.get("title") or f"Category {cat.get('category', 'Unknown')}"
+            score_lines.append(f"2026 AHA PE Classification: {title}")
         if "qsofa" in scores:
             q = scores["qsofa"]
-            score_lines.append(f"qSOFA: {q.get('score')}/3 ({q.get('interpretation')})")
+            score_lines.append(
+                f"qSOFA: {q.get('score')}/3 ({q.get('adverse_outcome_risk', 'risk not classified')})"
+            )
         if "news2" in scores:
             n = scores["news2"]
-            score_lines.append(f"NEWS2: {n.get('total_score')}/20 ({n.get('risk_group')})")
+            score_lines.append(
+                f"NEWS2: {n.get('score')}/20 ({n.get('risk_category', 'unclassified')} risk)"
+            )
 
         scores_summary = "; ".join(score_lines) if score_lines else "Standard clinical monitoring"
         assessment = (
@@ -151,8 +172,9 @@ class FinalAgent(BaseAgent):
             doc_id = meta.get("doc_id") or doc.get("doc_id") or doc.get("source", "")
             org = meta.get("issuing_organization") or doc.get("issuing_organization", "")
             ver = meta.get("guideline_version") or doc.get("guideline_version", "")
-            if doc_id and doc_id not in citations:
-                citations.append(f"{org} ({doc_id} v{ver})")
+            citation = f"{org} ({doc_id} v{ver})" if doc_id else ""
+            if citation and citation not in citations:
+                citations.append(citation)
 
         return SBARHandoff(
             situation=situation,

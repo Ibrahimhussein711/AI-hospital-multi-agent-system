@@ -61,11 +61,20 @@ def _load_source_register(kb_root: Path) -> dict[str, dict[str, Any]]:
         return {}
 
 
-def ingest_path(path: str | Path, settings: Settings | None = None) -> int:
+def ingest_path(
+    path: str | Path,
+    settings: Settings | None = None,
+    *,
+    return_total: bool = False,
+) -> int | tuple[int, int]:
     """Ingest a single file or every supported file in a directory.
 
     Attaches source register metadata (issuing org, guideline version, SHA-256,
     governance status, allowed agents, condition) to every chunk payload.
+
+    Returns the number of upserted chunks. When ``return_total`` is true,
+    returns ``(upserted, total_in_collection)`` so callers can report an
+    accurate collection size immediately after ingestion.
     """
     settings = settings or get_settings()
     embedder = build_embedder(settings)
@@ -133,6 +142,8 @@ def ingest_path(path: str | Path, settings: Settings | None = None) -> int:
         total_chunks += n
         logger.info("Ingested %s chunk(s) from %s (doc_id=%s, governance=%s)", n, file.name, meta["doc_id"], meta["governance_status"])
 
+    if return_total:
+        return total_chunks, store.count()
     return total_chunks
 
 
