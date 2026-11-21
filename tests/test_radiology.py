@@ -32,7 +32,9 @@ def test_valid_image_produces_structured_findings():
     assert result.data["image_present"] is True
     assert result.data["modality"] == "X-ray"
     assert isinstance(result.data["findings"], list)
-    assert result.data["impression"]
+    assert result.data["findings"]
+    assert "pending qualified model configuration" in result.data["impression"].lower()
+    assert result.data["confidence"] > 0
 
 
 def test_empty_image_is_rejected():

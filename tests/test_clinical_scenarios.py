@@ -7,6 +7,8 @@ Case 3: Sepsis / Septic Shock - Sepsis-3 vs qSOFA (proving qSOFA is not treated 
 Case 4: Pediatric Out-of-Scope Presentation - Age boundary enforcement, governance directive.
 """
 
+import re
+
 import pytest
 from app.graph.workflow import ClinicalWorkflow
 from app.schemas.clinical_state import PatientInput, new_state
@@ -52,6 +54,9 @@ def test_synthetic_case_1_acute_coronary_syndrome(workflow):
     sbar = final_state.get("sbar_handoff")
     assert sbar is not None
     assert "HEART Score" in sbar["assessment"]
+    heart_line = re.search(r"HEART Score: (\d+)/10 \((moderate|high)\)", sbar["assessment"])
+    assert heart_line, sbar["assessment"]
+    assert "None" not in sbar["assessment"]
 
 
 def test_synthetic_case_2_suspected_pulmonary_embolism(workflow):
@@ -93,6 +98,13 @@ def test_synthetic_case_2_suspected_pulmonary_embolism(workflow):
 
     # Check 2026 AHA PE category classification
     assert "aha_2026_pe_category" in scores
+
+    sbar = final_state.get("sbar_handoff")
+    assert sbar is not None
+    assert re.search(r"Wells PE: \d+(?:\.\d+)? \(", sbar["assessment"]), sbar["assessment"]
+    assert "2026 AHA PE Classification: Category " in sbar["assessment"]
+    assert "PERC Rule: Applicable" in sbar["assessment"]
+    assert "None" not in sbar["assessment"]
 
 
 def test_synthetic_case_3_sepsis_and_septic_shock(workflow):
@@ -136,6 +148,12 @@ def test_synthetic_case_3_sepsis_and_septic_shock(workflow):
     assert scores["sirs"]["is_positive"] is True
     assert "news2" in scores
     assert scores["news2"]["risk_category"] == "high"
+
+    sbar = final_state.get("sbar_handoff")
+    assert sbar is not None
+    assert re.search(r"qSOFA: [23]/3 \(", sbar["assessment"]), sbar["assessment"]
+    assert re.search(r"NEWS2: \d+/20 \((low|medium|high) risk\)", sbar["assessment"]), sbar["assessment"]
+    assert "None" not in sbar["assessment"]
 
 
 def test_synthetic_case_4_pediatric_age_boundary(workflow):

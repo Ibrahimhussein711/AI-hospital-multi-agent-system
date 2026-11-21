@@ -178,7 +178,6 @@ def get_knowledge_base_document(filename: str) -> dict[str, Any]:
 @router.post("/knowledge-base/documents/upload", tags=["knowledge_base"])
 async def upload_knowledge_base_document(
     file: UploadFile = File(...),
-    workflow: ClinicalWorkflow = Depends(get_workflow),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
     if not file.filename.endswith((".md", ".txt", ".pdf")):
@@ -193,11 +192,7 @@ async def upload_knowledge_base_document(
     target.write_bytes(content)
 
     from app.rag.ingestion import ingest_path
-    upserted = ingest_path(kb_dir, settings)
-    try:
-        kb_size = workflow.rag_agent._retriever.knowledge_base_size()
-    except Exception:
-        kb_size = upserted
+    upserted, kb_size = ingest_path(kb_dir, settings, return_total=True)
 
     return {
         "status": "ok",

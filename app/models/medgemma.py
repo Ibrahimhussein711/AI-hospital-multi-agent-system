@@ -170,15 +170,36 @@ class DemoMedGemmaClient(MedGemmaClient):
             "confidence": 0.55,
         }
 
+    def _handle_radiology(self, prompt: str) -> dict[str, Any]:
+        match = re.search(r"modality:\s*([^,]+),\s*width:\s*(\d+),\s*height:\s*(\d+)", prompt)
+        if match:
+            modality = match.group(1).strip()
+            dimensions = f"{match.group(2)}x{match.group(3)}px"
+        else:
+            modality, dimensions = "unspecified", "unknown dimensions"
+        return {
+            "findings": [
+                f"Image received ({modality}, {dimensions}). Pixel-level analysis requires a "
+                "configured multimodal/CV backend."
+            ],
+            "impression": (
+                "Radiology review pending qualified model configuration; "
+                "treat as non-diagnostic placeholder."
+            ),
+            "confidence": 0.3,
+        }
+
     def _handle_generic(self, prompt: str) -> dict[str, Any]:
         return {"note": "demo backend received an unrecognized task", "confidence": 0.0}
 
 
 def _extract_field_list(prompt: str, field: str) -> list[str]:
-    match = re.search(rf'"{field}"\s*:\s*\[(.*?)\]', prompt, flags=re.DOTALL)
-    if not match:
+    # Prompts place the instructions/schema example before the actual patient
+    # JSON, so the last matching field is the data (not the example).
+    matches = list(re.finditer(rf'"{field}"\s*:\s*\[(.*?)\]', prompt, flags=re.DOTALL))
+    if not matches:
         return []
-    items = re.findall(r'"([^"]+)"', match.group(1))
+    items = re.findall(r'"([^"]+)"', matches[-1].group(1))
     return items
 
 

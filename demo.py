@@ -1,133 +1,183 @@
 #!/usr/bin/env python3
 """
-Runnable demo: `python demo.py [--real | --mock]`
+Runnable end-to-end demo: `python demo.py [--real]`
 
-Runs one complete patient case (symptoms + lab + x-ray) through the
-LangGraph Coordinator using either Mock Agents or Real Agents (MedGemma,
-Qdrant RAG, Groq/Qwen), and prints the workflow steps, the execution trace,
-and the final Physician Case Summary.
+Runs one synthetic ACS case through the current LangGraph pipeline and prints
+the execution trace, deterministic risk scores, and the final physician
+summary. Without --real the deterministic offline demo backends are used, so
+the command works with no GPU, credentials, or network access.
 """
 
 from __future__ import annotations
 
 import argparse
-import sys
 
-from schemas.patient import ImagingData, LabData, PatientData, VitalSigns
-from schemas.trace import AgentStatus
-from services.workflow_service import (
-    default_mock_bundle,
-    default_real_bundle,
-    run_patient_workflow,
-)
+from app.config import get_settings
+from app.graph.workflow import ClinicalWorkflow
+from app.schemas.clinical_state import PatientInput, new_state
 
-BAR = "=" * 40
-LINE = "-" * 40
+BAR = "=" * 68
+LINE = "-" * 68
 
-STATUS_MARK = {
-    AgentStatus.SUCCESS: "[OK]",
-    AgentStatus.SKIPPED: "SKIPPED",
-    AgentStatus.FAILED: "FAILED",
-    AgentStatus.INVALID_OUTPUT: "INVALID",
+STEP_LABELS = {
+    "triage": "Triage",
+    "lab": "Laboratory",
+    "radiology": "Radiology",
+    "reasoning": "Clinical Reasoning",
+    "medical_rag": "Medical RAG",
+    "final": "Final Summary",
 }
 
 
-def make_demo_patient() -> PatientData:
-    return PatientData(
-        patient_id="demo-patient-001",
-        symptoms="chest pain, shortness of breath",
-        medical_history="Hypertension, no known drug allergies.",
-        vital_signs=VitalSigns(heart_rate=102, blood_pressure_systolic=145),
-        lab_data=LabData(tests={"wbc": 14.2, "troponin": 0.09}),
-        imaging_data=ImagingData(image_reference="demo/chest_xray_001.png"),
+def make_demo_patient() -> PatientInput:
+    return PatientInput(
+        case_id="demo-acs-001",
+        age=58,
+        sex="male",
+        symptoms=[
+            "substernal crushing chest pain",
+            "radiation to left arm",
+            "diaphoresis",
+            "shortness of breath",
+        ],
+        duration="45 minutes",
+        medical_history=["hypertension", "type 2 diabetes"],
+        medications=["aspirin"],
+        vital_signs={
+            "heart_rate": 102,
+            "blood_pressure": "145/90",
+            "temperature": 36.8,
+            "oxygen_saturation": 96,
+            "respiratory_rate": 20,
+        },
+        lab_results=[
+            {"test": "Troponin I", "value": 2.8, "unit": "ng/mL"},
+            {"test": "CK-MB", "value": 32.0, "unit": "ng/mL"},
+            {"test": "WBC", "value": 12.4, "unit": "10^3/uL"},
+        ],
+        free_text_notes="ECG demonstrates ST depression in leads V4-V6.",
     )
 
 
-def print_header(mode: str):
+def print_header(mode: str) -> None:
     print(BAR)
-    print("AI HOSPITAL MANAGEMENT")
-    print(f"Ibrahim's Coordinator Demo ({mode.upper()} AGENTS)")
+    print("MEDORA · AI HOSPITAL MULTI-AGENT SYSTEM")
+    print(f"End-to-End Demo ({mode.upper()} BACKENDS)")
     print(BAR)
 
 
-def print_patient(patient: PatientData):
-    print("\nPatient Data")
+def print_patient(patient: PatientInput) -> None:
+    print("\nPatient")
     print(LINE)
-    print(f"Symptoms: {patient.symptoms}")
-    print(f"Lab: {'Available' if patient.lab_data else 'Not available'}")
-    print(f"X-ray: {'Available' if patient.imaging_data else 'Not available'}")
+    print(f"Case: {patient.case_id}")
+    print(f"Age/Sex: {patient.age} / {patient.sex}")
+    print(f"Symptoms: {', '.join(patient.symptoms) or '(none)'}")
+    print(f"Labs: {len(patient.lab_results)} provided")
+    print(f"Imaging: {'yes' if patient.has_imaging else 'no'}")
 
 
-def print_workflow_steps(trace):
+def print_trace(trace: list[dict]) -> None:
     print("\nWorkflow")
     print(LINE)
-    step_labels = {
-        "triage": "Triage",
-        "laboratory": "Laboratory",
-        "radiology": "Radiology",
-        "clinical_reasoning": "Clinical Reasoning",
-        "medical_rag": "Medical RAG",
-        "final_summary": "Final Summary",
-    }
-    for i, entry in enumerate(trace, start=1):
-        label = step_labels.get(entry.agent_name, entry.agent_name)
-        mark = STATUS_MARK.get(entry.status, entry.status)
-        print(f"[{i}] {label:<20} {mark}")
+    for index, entry in enumerate(trace, start=1):
+        label = STEP_LABELS.get(entry.get("node"), entry.get("node", "unknown"))
+        status = str(entry.get("status", "unknown")).upper()
+        duration = entry.get("duration_ms")
+        duration_text = f"{duration:.2f} ms" if isinstance(duration, (int, float)) else "n/a"
+        print(f"[{index}] {label:<22} {status:<8} {duration_text}")
 
 
-def print_trace(trace):
-    print("\nExecution Trace")
+def print_summary(final_state: dict) -> None:
+    final_response = final_state.get("final_response") or {}
+    data = final_response.get("data") or {}
+    print("\nFinal Physician Summary")
     print(LINE)
-    for entry in trace:
-        print(f"Agent: {entry.agent_name}")
-        print(f"Status: {entry.status.value.upper()}")
-        print(f"Duration: {entry.duration_ms:.2f} ms" if entry.duration_ms is not None else "Duration: n/a")
-        if entry.error:
-            print(f"Error: {entry.error}")
-        print()
-
-
-def print_final_summary(summary):
-    print("Final Physician Summary")
-    print(LINE)
-    if summary is None:
+    if not data:
         print("(no summary produced)")
         return
-    print(f"Priority: {summary.priority.value}")
-    print(f"Findings: {summary.findings}")
-    print("Differential possibilities:")
-    for d in summary.differential_possibilities:
-        print(f"  - {d.condition} (confidence={d.confidence})")
-    print("Supporting evidence:")
-    for e in summary.supporting_evidence:
-        print(f"  - {e}")
-    print("Medical references:")
-    for r in summary.medical_references:
-        print(f"  - {r.text} [source: {r.source}]")
+
+    print(f"Status: {final_response.get('status', 'unknown')}")
+    print(f"Summary: {data.get('summary', '(none)')}")
+
+    print("\nKey findings:")
+    for finding in data.get("key_findings") or []:
+        print(f"  - {finding}")
+
+    print("\nEvidence:")
+    for evidence in data.get("evidence") or []:
+        source = evidence.get("source", "unknown")
+        organization = evidence.get("issuing_organization") or "unattributed source"
+        version = evidence.get("guideline_version")
+        suffix = f" v{version}" if version else ""
+        print(f"  - {organization}: {source}{suffix} (score={evidence.get('score', 0.0)})")
+
+    print("\nRecommended next steps:")
+    for step in data.get("recommended_next_steps_for_clinician_review") or []:
+        print(f"  - {step}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Run Coordinator Demo")
-    parser.add_argument("--real", action="store_true", help="Use real agents (MedGemma, Qdrant, Groq)")
+def print_sbar(final_state: dict) -> None:
+    data = (final_state.get("final_response") or {}).get("data") or {}
+    sbar = final_state.get("sbar_handoff") or data.get("sbar_handoff")
+    if not sbar:
+        return
+    print("\nSBAR Handoff")
+    print(LINE)
+    for key in ("situation", "background", "assessment", "recommendation"):
+        print(f"{key.title()}: {sbar.get(key, '')}")
+
+
+def print_scores(final_state: dict) -> None:
+    scores = final_state.get("deterministic_scores") or {}
+    if not scores:
+        return
+    print("\nDeterministic Risk Scores")
+    print(LINE)
+    for name in scores:
+        print(f"  - {name}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the Medora multi-agent demo")
+    parser.add_argument(
+        "--real",
+        action="store_true",
+        help="Use the real backends configured via environment variables instead of the offline demo backends.",
+    )
     args = parser.parse_args()
 
-    mode = "real" if args.real else "mock"
-    bundle = default_real_bundle() if args.real else default_mock_bundle()
+    settings = get_settings()
+    if args.real:
+        if settings.medgemma_backend == "demo":
+            parser.error(
+                "--real requires a real MEDGEMMA_BACKEND (groq, huggingface_local, "
+                "huggingface_api, or ollama) and its credentials to be configured."
+            )
+        settings = settings.model_copy(update={"demo_mode": False})
 
-    print_header(mode)
+    workflow = ClinicalWorkflow(settings)
     patient = make_demo_patient()
+
+    print_header("real" if args.real else "demo")
     print_patient(patient)
 
-    final_state = run_patient_workflow(patient, agents=bundle)
+    final_state = workflow.run(new_state(patient))
 
-    print_workflow_steps(final_state["execution_trace"])
-    print()
-    print_trace(final_state["execution_trace"])
-    print_final_summary(final_state.get("final_summary"))
+    print_trace(final_state.get("trace", []))
+    print_scores(final_state)
+    print_summary(final_state)
+    print_sbar(final_state)
 
+    if final_state.get("errors"):
+        print("\nErrors")
+        print(LINE)
+        for error in final_state["errors"]:
+            print(f"  - {error}")
+
+    status = (final_state.get("final_response") or {}).get("status", "unknown")
     print()
     print(BAR)
-    print(f"WORKFLOW {final_state['workflow_status'].upper()}")
+    print(f"WORKFLOW {str(status).upper()}")
     print(BAR)
 
 

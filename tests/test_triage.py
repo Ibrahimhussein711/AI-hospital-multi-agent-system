@@ -29,6 +29,20 @@ def test_red_flag_case_is_emergency():
     assert len(result.data["red_flags"]) > 0
 
 
+def test_demo_triage_reports_supplied_symptoms():
+    agent = make_agent()
+    result = agent.run({
+        "patient_data": {
+            "age": 58,
+            "symptoms": ["chest pain", "shortness of breath"],
+            "vital_signs": {"heart_rate": 88, "oxygen_saturation": 97},
+        }
+    })
+    assert result.status == AgentStatus.SUCCESS
+    assert result.data["symptoms"] == ["chest pain", "shortness of breath"]
+    assert "2 reported symptom(s)" in result.data["reasoning"]
+
+
 def test_missing_information_is_reported():
     agent = make_agent()
     result = agent.run({"patient_data": {"symptoms": ["cough"], "age": None, "duration": None, "vital_signs": None}})
