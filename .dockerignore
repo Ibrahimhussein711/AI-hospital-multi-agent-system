@@ -1,0 +1,15 @@
+__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+.git/
+.gitignore
+.lock
+data/qdrant_local/
+*.md
+!README.md
+docs/
+tests/

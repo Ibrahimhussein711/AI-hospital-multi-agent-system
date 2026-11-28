@@ -1,0 +1,208 @@
+{
+  "register_version": "1.0.0",
+  "updated_at": "2026-11-16T13:29:08.255901+00:00",
+  "documents": [
+    {
+      "document_id": "ACS_ACC_AHA_2025",
+      "relative_path": "01_Guidelines/ACS/acs_acc_aha_2025_guideline.md",
+      "file_sha256": "d271c53edd1ad62bdd4f8f790a3c9f06f9d61a235baa65696f22f19742ecb9b7",
+      "title": "2025 ACC/AHA/ACEP/NAEMSP/SCAI Guideline for the Management of Patients With Acute Coronary Syndromes",
+      "organization": "ACC/AHA/ACEP/NAEMSP/SCAI",
+      "condition": "ACS",
+      "publication_date": "2025-01-01",
+      "version": "2025.1",
+      "document_type": "Clinical Practice Guideline",
+      "allowed_agents": [
+        "Triage",
+        "Lab",
+        "Radiology",
+        "Clinical Reasoning",
+        "Final Synthesis"
+      ],
+      "source_url": "https://www.ahajournals.org/doi/10.1161/CIR.0000000000001309",
+      "license_status": "fair_use_clinical_summary",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "publisher_waf_restricted_url_stored"
+    },
+    {
+      "document_id": "PE_AHA_ACC_2026",
+      "relative_path": "01_Guidelines/PE/pe_aha_acc_2026_guideline.md",
+      "file_sha256": "6ac23100f9bd00f04566c7c1519a04742a3aae7605753e60848ba8e359909fef",
+      "title": "2026 AHA/ACC Multisociety Guideline for Evaluation and Management of Acute PE in Adults",
+      "organization": "AHA/ACC and collaborating societies",
+      "condition": "PE",
+      "publication_date": "2026-02-19",
+      "version": "2026.1",
+      "document_type": "Clinical Practice Guideline",
+      "allowed_agents": [
+        "Triage",
+        "Lab",
+        "Radiology",
+        "Clinical Reasoning",
+        "Final Synthesis"
+      ],
+      "source_url": "https://www.ahajournals.org/doi/pdf/10.1161/CIR.0000000000001415?download=true",
+      "license_status": "fair_use_clinical_summary",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "publisher_waf_restricted_url_stored"
+    },
+    {
+      "document_id": "SEPSIS_SSC_2026",
+      "relative_path": "01_Guidelines/Sepsis/sepsis_ssc_2026_guideline.md",
+      "file_sha256": "0c0e83017887f05e3092dcaee1e6d1fa8c9b7056dca8f16eeb00a1633fdd4334",
+      "title": "Surviving Sepsis Campaign: International Guidelines for Management of Sepsis and Septic Shock 2026",
+      "organization": "SCCM / ESICM",
+      "condition": "Sepsis",
+      "publication_date": "2026-01-15",
+      "version": "2026.1",
+      "document_type": "Clinical Practice Guideline",
+      "allowed_agents": [
+        "Triage",
+        "Lab",
+        "Clinical Reasoning",
+        "Final Synthesis"
+      ],
+      "source_url": "https://www.sccm.org/clinical-resources/guidelines/guidelines/surviving-sepsis-campaign-international-guidelines-for-management-of-sepsis-and-septic-shock-2026",
+      "license_status": "open_clinical_resource",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "accessible"
+    },
+    {
+      "document_id": "SEPSIS_NICE_NG253",
+      "relative_path": "01_Guidelines/Sepsis/sepsis_nice_ng253_guideline.md",
+      "file_sha256": "8b5cfcda9f5eb36c724c9ab47b9820ae7d93d125fdaad1476ac4a7fc835f57bc",
+      "title": "NICE NG253: Suspected Sepsis: Recognition, Diagnosis and Early Management",
+      "organization": "National Institute for Health and Care Excellence (NICE)",
+      "condition": "Sepsis",
+      "publication_date": "2024-01-31",
+      "version": "NG253-2026",
+      "document_type": "Clinical Practice Guideline",
+      "allowed_agents": [
+        "Triage",
+        "Lab",
+        "Clinical Reasoning",
+        "Final Synthesis"
+      ],
+      "source_url": "https://www.nice.org.uk/guidance/ng253",
+      "license_status": "open_government_licence_uk",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "accessible"
+    },
+    {
+      "document_id": "CLINICAL_RISK_SCORES_REF",
+      "relative_path": "02_Risk_Scores/clinical_risk_scores_reference.md",
+      "file_sha256": "2f2763c10cc8bd5f769437f27653f978cf84154449024b31db5b00b4ae1948b7",
+      "title": "Emergency Clinical Risk Stratification Standards (HEART, Wells, PERC, YEARS, qSOFA, NEWS2)",
+      "organization": "Medora Clinical Standards Committee",
+      "condition": "Multi-Condition",
+      "publication_date": "2026-11-16",
+      "version": "2026.1",
+      "document_type": "Risk Score Validation Standard",
+      "allowed_agents": [
+        "Triage",
+        "Lab",
+        "Clinical Reasoning",
+        "Final Synthesis"
+      ],
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/23465250/",
+      "license_status": "internal_clinical_specification",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "accessible"
+    },
+    {
+      "document_id": "LAB_REFERENCE_CRITICAL_INTERVALS",
+      "relative_path": "03_Laboratory_Reference/critical_laboratory_intervals.md",
+      "file_sha256": "490fe0223b8d3c101c2993364169d945edab2f84be3f3a5fca517d1a1f28038b",
+      "title": "Emergency Critical Laboratory Biomarkers & Reference Standards",
+      "organization": "IFCC & Medora Laboratory Governance",
+      "condition": "Multi-Condition",
+      "publication_date": "2026-11-16",
+      "version": "2026.1",
+      "document_type": "Laboratory Reference Standard",
+      "allowed_agents": [
+        "Lab",
+        "Clinical Reasoning",
+        "Final Synthesis"
+      ],
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/2492881/",
+      "license_status": "internal_clinical_specification",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "accessible"
+    },
+    {
+      "document_id": "ACR_APPROPRIATENESS_THORACIC",
+      "relative_path": "04_Radiology_Imaging/acr_imaging_appropriateness.md",
+      "file_sha256": "5bc68dcf1b7542555ba11a654f42069b10438b338b213f7ec3ed41597da5f286",
+      "title": "American College of Radiology (ACR) Appropriateness Criteria: Emergency Thoracic Imaging",
+      "organization": "American College of Radiology (ACR)",
+      "condition": "Multi-Condition",
+      "publication_date": "2025-10-01",
+      "version": "2025.1",
+      "document_type": "Radiology Practice Guideline",
+      "allowed_agents": [
+        "Radiology",
+        "Clinical Reasoning",
+        "Final Synthesis"
+      ],
+      "source_url": "https://www.acr.org/clinical-resources/clinical-tools-and-reference/appropriateness-criteria",
+      "license_status": "fair_use_clinical_summary",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "accessible"
+    },
+    {
+      "document_id": "FDA_CDS_SAFETY_2026",
+      "relative_path": "05_CDS_Safety_and_Governance/fda_cds_safety_guidance.md",
+      "file_sha256": "4e1a23607d66e7f06ee3c9a1ca7c9e8803169bb3ec244256cd03d1cd053200d6",
+      "title": "Clinical Decision Support Software Safety & Regulatory Framework",
+      "organization": "U.S. Food and Drug Administration (FDA)",
+      "condition": "Governance",
+      "publication_date": "2026-01-29",
+      "version": "2026.1",
+      "document_type": "Regulatory Guidance",
+      "allowed_agents": [
+        "Final Synthesis",
+        "Clinical Reasoning"
+      ],
+      "source_url": "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/clinical-decision-support-software",
+      "license_status": "public_domain_us_gov",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "publisher_waf_restricted_url_stored"
+    },
+    {
+      "document_id": "SBAR_HANDOFF_TEMPLATE",
+      "relative_path": "06_Reporting_Templates/sbar_clinical_handoff_template.md",
+      "file_sha256": "33aa2fd4ea80f7e17da3adc631ac250ff9a6a3e52c62a1cac2cac87e6f36ab2d",
+      "title": "Standardized Emergency Clinical Handoff (SBAR) Protocol",
+      "organization": "Institute for Healthcare Improvement (IHI)",
+      "condition": "Reporting",
+      "publication_date": "2026-11-16",
+      "version": "2026.1",
+      "document_type": "Reporting Protocol",
+      "allowed_agents": [
+        "Final Synthesis"
+      ],
+      "source_url": "https://www.ihi.org/resources/tools/sbar-tool-situation-background-assessment-recommendation",
+      "license_status": "open_educational_framework",
+      "governance_status": "approved",
+      "last_verified": "2026-11-16",
+      "supersedes": null,
+      "access_status": "accessible"
+    }
+  ]
+}

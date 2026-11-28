@@ -1,0 +1,12 @@
+# Optional, heavier dependencies — only needed if you set:
+#   MEDGEMMA_BACKEND=huggingface_local
+#   EMBEDDING_BACKEND=sentence_transformers
+#
+# Not installed by default because they pull in large ML frameworks and,
+# for MedGemma, require a GPU for reasonable latency and a HuggingFace
+# license acceptance (huggingface-cli login) for gated weights.
+
+torch==2.5.1
+transformers==4.47.1
+accelerate==1.2.1
+sentence-transformers==3.3.1

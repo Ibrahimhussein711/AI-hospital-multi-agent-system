@@ -1,0 +1,29 @@
+# Core web/orchestration
+fastapi>=0.115.0
+uvicorn[standard]>=0.34.0
+python-multipart>=0.0.20
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+
+# Orchestration
+langgraph>=0.2.60
+langchain-core>=0.3.20
+
+# Vector store (embedded local mode works with no server)
+qdrant-client>=1.12.0
+
+# HTTP client used by the real MedGemma/Ollama backends
+httpx>=0.28.0
+
+# Optional real backends (Groq Qwen API)
+groq>=0.15.0
+
+# Image validation (Radiology agent)
+Pillow>=10.0.0
+
+# PDF ingestion for the RAG knowledge base
+pypdf>=5.0.0
+
+# Testing
+pytest>=8.0.0
+pytest-asyncio>=0.25.0
