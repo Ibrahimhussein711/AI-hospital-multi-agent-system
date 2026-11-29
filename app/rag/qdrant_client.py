@@ -10,12 +10,46 @@ by docker-compose) with no other code changes.
 
 from __future__ import annotations
 
+import os
+import threading
 from typing import Any
 
 from app.config import Settings
 from app.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+# Embedded (path-based) Qdrant takes an exclusive file lock on its storage
+# folder, so only ONE QdrantClient per folder may exist in a process. The
+# retriever, ingestion and upload route all build their own QdrantStore, so
+# they must share the same underlying client instead of each opening the
+# folder (the second open fails on the lock).
+_LOCAL_CLIENTS: dict[str, Any] = {}
+_LOCAL_CLIENTS_LOCK = threading.Lock()
+
+
+def _get_local_client(path: str):
+    from qdrant_client import QdrantClient
+
+    key = os.path.abspath(path)
+    with _LOCAL_CLIENTS_LOCK:
+        client = _LOCAL_CLIENTS.get(key)
+        if client is None:
+            logger.info("Using embedded local Qdrant store at %s", key)
+            try:
+                client = QdrantClient(path=key)
+            except Exception as exc:
+                # Usually another process (a second server, or
+                # scripts/ingest_kb.py while the API is running) holds the
+                # folder. Fail loudly: silently using an empty in-memory store
+                # would make RAG return no evidence without any visible error.
+                raise RuntimeError(
+                    f"Could not open the local Qdrant store at {key}: {exc}. "
+                    "Stop the other process using this folder, or set QDRANT_URL "
+                    "to use a Qdrant server for concurrent access."
+                ) from exc
+            _LOCAL_CLIENTS[key] = client
+        return client
 
 
 class QdrantStore:
@@ -34,22 +68,7 @@ class QdrantStore:
             logger.info("Using in-memory Qdrant store")
             self._client = QdrantClient(location=":memory:")
         else:
-            logger.info("Using embedded local Qdrant store at %s", settings.qdrant_local_path)
-            import os
-            lock_file = os.path.join(settings.qdrant_local_path, ".lock")
-            if os.path.exists(lock_file):
-                try:
-                    os.remove(lock_file)
-                except OSError:
-                    pass
-            try:
-                self._client = QdrantClient(path=settings.qdrant_local_path)
-            except Exception as exc:
-                logger.warning(
-                    "Failed to open local Qdrant at %s (%s); falling back to in-memory store",
-                    settings.qdrant_local_path, exc
-                )
-                self._client = QdrantClient(location=":memory:")
+            self._client = _get_local_client(settings.qdrant_local_path)
 
         self._ensure_collection()
 

@@ -84,3 +84,24 @@ def test_reingesting_same_document_is_idempotent(tmp_path, settings):
     size_after_second = MedicalRetriever(settings).knowledge_base_size()
 
     assert size_after_first == size_after_second
+
+
+def test_ingestion_after_retriever_is_visible_to_retriever(tmp_path, settings):
+    """Regression: the API opens the retriever at startup and THEN ingests the
+    knowledge base. Both must share one embedded Qdrant client; previously the
+    second open hit the folder lock, silently fell back to an in-memory store,
+    and the retriever saw 0 chunks."""
+    retriever = MedicalRetriever(settings)
+    assert retriever.knowledge_base_size() == 0
+
+    doc = tmp_path / "acs.md"
+    doc.write_text(
+        "# Chest Pain\n\nAcute chest pain radiating to the left arm with diaphoresis "
+        "warrants an ECG within 10 minutes and serial troponin.",
+        encoding="utf-8",
+    )
+    n_chunks, total = ingest_path(doc, settings, return_total=True)
+    assert n_chunks > 0
+
+    assert retriever.knowledge_base_size() == total >= n_chunks
+    assert retriever.retrieve("chest pain ECG troponin")
