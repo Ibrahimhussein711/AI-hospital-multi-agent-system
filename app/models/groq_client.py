@@ -64,7 +64,17 @@ class GroqQwenClient(QwenClient):
         except (APIStatusError, APIError) as exc:
             raise QwenUnavailableError(f"Groq API error: {exc}") from exc
 
+        _log_usage("qwen", self._settings.groq_model, completion)
         return completion.choices[0].message.content or ""
+
+
+def _log_usage(label: str, model: str, completion: Any) -> None:
+    usage = getattr(completion, "usage", None)
+    if usage is not None:
+        logger.info(
+            "Groq %s call (%s): prompt=%s completion=%s total=%s tokens",
+            label, model, usage.prompt_tokens, usage.completion_tokens, usage.total_tokens,
+        )
 
 
 class DemoQwenClient(QwenClient):

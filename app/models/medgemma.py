@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -342,8 +343,21 @@ class GroqMedGemmaClient(MedGemmaClient):
         self._settings = settings
         self._client = Groq(api_key=settings.groq_api_key)
         self._fallback = DemoMedGemmaClient()
+        self._model = settings.groq_agent_model or settings.groq_model
+        # Per-thread record of whether the latest call fell back to the demo
+        # heuristic, so agents report it in `model_used` instead of claiming
+        # Groq produced the output.
+        self._state = threading.local()
+
+    @property
+    def name(self) -> str:  # type: ignore[override]
+        reason = getattr(self._state, "fallback_reason", None)
+        if reason:
+            return f"demo-fallback (Groq unavailable: {reason})"
+        return "groq-medgemma"
 
     def generate(self, prompt: str, *, max_tokens: int = 1024, temperature: float = 0.2) -> str:
+        self._state.fallback_reason = None
         system_prompt = (
             "You are an expert hospital clinical AI agent. "
             "Analyze the medical data provided and respond strictly in valid JSON matching the requested schema. "
@@ -351,7 +365,7 @@ class GroqMedGemmaClient(MedGemmaClient):
         )
         try:
             completion = self._client.chat.completions.create(
-                model=self._settings.groq_model,
+                model=self._model,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
@@ -360,9 +374,13 @@ class GroqMedGemmaClient(MedGemmaClient):
                 temperature=temperature,
                 timeout=self._settings.groq_timeout_seconds,
             )
+            from app.models.groq_client import _log_usage
+
+            _log_usage("agent", self._model, completion)
             return completion.choices[0].message.content or ""
         except Exception as exc:
             logger.warning("GroqMedGemmaClient generate failed: %s; falling back to demo heuristic", exc)
+            self._state.fallback_reason = _short_reason(exc)
             return self._fallback.generate(prompt, max_tokens=max_tokens, temperature=temperature)
 
     def generate_json(self, prompt: str, *, max_tokens: int = 1024, temperature: float = 0.1) -> dict[str, Any]:
@@ -371,7 +389,19 @@ class GroqMedGemmaClient(MedGemmaClient):
             return extract_json(raw)
         except Exception as exc:
             logger.warning("GroqMedGemmaClient JSON extraction failed: %s; using demo fallback", exc)
+            self._state.fallback_reason = "malformed JSON output"
             return self._fallback.generate_json(prompt, max_tokens=max_tokens, temperature=temperature)
+
+
+def _short_reason(exc: Exception) -> str:
+    status = getattr(exc, "status_code", None)
+    if status == 429:
+        return "rate limit"
+    if status:
+        return f"HTTP {status}"
+    if "timeout" in type(exc).__name__.lower():
+        return "timeout"
+    return type(exc).__name__
 
 
 def build_medgemma_client(settings: Settings) -> MedGemmaClient:

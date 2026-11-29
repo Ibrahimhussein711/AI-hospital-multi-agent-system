@@ -43,7 +43,7 @@ class ClinicalReasoningAgent(BaseAgent):
             patient_data, triage_result, lab_result, radiology_result, eval_result
         )
         try:
-            raw = self._client.generate_json(prompt)
+            raw = self._client.generate_json(prompt, max_tokens=1200)
         except MedGemmaUnavailableError as exc:
             return AgentResult.fail(self.name, ErrorCode.MODEL_UNAVAILABLE, str(exc), recoverable=True, started_at=started)
         except ValueError as exc:

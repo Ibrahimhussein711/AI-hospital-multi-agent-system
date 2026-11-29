@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from app.utils.prompt_compaction import compact_documents, compact_reasoning
+
 FINAL_SYSTEM_PROMPT = """# TASK: final
 You are a clinical decision-support assistant producing a physician-facing summary.
 
@@ -22,7 +24,7 @@ def build_final_prompt(patient_data: dict[str, Any], clinical_reasoning: dict[st
                         rag_context: list[dict[str, Any]] | None) -> str:
     context = {
         "patient_data": patient_data,
-        "clinical_reasoning": clinical_reasoning,
-        "rag_context": rag_context or [],
+        "clinical_reasoning": compact_reasoning(clinical_reasoning),
+        "rag_context": compact_documents(rag_context, max_chars=300),
     }
-    return json.dumps(context, indent=2)
+    return json.dumps(context)
