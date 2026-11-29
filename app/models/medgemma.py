@@ -150,15 +150,19 @@ class DemoMedGemmaClient(MedGemmaClient):
     def _handle_reasoning(self, prompt: str) -> dict[str, Any]:
         has_triage = '"triage_result": null' not in prompt
         has_lab = '"lab_result": null' not in prompt
-        has_rad = '"radiology_result": null' not in prompt
+        # A "no image provided" radiology result is not a finding to incorporate.
+        rad_ran = '"radiology_result": null' not in prompt
+        no_image = '"image_present": false' in prompt
         key_findings = []
         if has_triage:
             key_findings.append("Triage findings incorporated.")
         if has_lab:
             key_findings.append("Laboratory findings incorporated.")
-        if has_rad:
+        if rad_ran and not no_image:
             key_findings.append("Radiology findings incorporated.")
-        missing = [] if (has_triage and has_lab and has_rad) else ["one or more upstream agent results were unavailable"]
+        missing = [] if (has_triage and has_lab and rad_ran) else ["one or more upstream agent results were unavailable"]
+        if no_image:
+            missing.append("No imaging was provided for this case.")
         return {
             "key_findings": key_findings or ["Insufficient upstream data to synthesize findings."],
             "supporting_evidence": [],
