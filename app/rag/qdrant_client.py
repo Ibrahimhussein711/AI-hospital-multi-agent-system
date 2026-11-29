@@ -10,6 +10,7 @@ by docker-compose) with no other code changes.
 
 from __future__ import annotations
 
+import atexit
 import os
 import threading
 from typing import Any
@@ -26,6 +27,19 @@ logger = get_logger(__name__)
 # folder (the second open fails on the lock).
 _LOCAL_CLIENTS: dict[str, Any] = {}
 _LOCAL_CLIENTS_LOCK = threading.Lock()
+
+
+@atexit.register
+def _close_local_clients() -> None:
+    # Close while the interpreter is still intact; otherwise QdrantClient's
+    # __del__ runs during shutdown and prints an ImportError traceback.
+    with _LOCAL_CLIENTS_LOCK:
+        for client in _LOCAL_CLIENTS.values():
+            try:
+                client.close()
+            except Exception:  # noqa: BLE001
+                pass
+        _LOCAL_CLIENTS.clear()
 
 
 def _get_local_client(path: str):
