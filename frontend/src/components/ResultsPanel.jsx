@@ -53,6 +53,27 @@ export default function ResultsPanel({ finalState, onReset }) {
   const missingData = finalState.missing_pathway_data || final.missing_pathway_data || reasoning.missing_pathway_data || {};
   const sbar = finalState.sbar_handoff || final.sbar_handoff || {};
 
+  // Verification badges reflect what actually happened in this run.
+  const ragDocCount = (rag.documents || []).length;
+  const scoreCount = Object.keys(scores).length;
+
+  // Agents that failed or returned partial results, with the reason, so a
+  // failure (e.g. model rate limit) is visible instead of silently missing.
+  const agentIssues = [
+    ['Triage', finalState.triage_result],
+    ['Laboratory', finalState.lab_result],
+    ['Radiology', finalState.radiology_result],
+    ['Reasoning', finalState.clinical_reasoning],
+    ['Medical RAG', finalState.rag_result],
+    ['Final Synthesis', finalState.final_response],
+  ]
+    .filter(([, r]) => r && (r.status === 'error' || r.status === 'partial') && (r.errors || []).length)
+    .map(([label, r]) => ({
+      label,
+      status: r.status,
+      message: (r.errors || []).map((e) => e.message || e.code).filter(Boolean).join('; '),
+    }));
+
   const urgency = triage?.urgency || 'urgent';
   const urgencyLabel = urgency.replace('_', ' ').toUpperCase();
 
@@ -142,14 +163,44 @@ export default function ResultsPanel({ finalState, onReset }) {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-950 text-rose-800 dark:text-rose-400 border border-slate-200 dark:border-slate-800">
-              Deterministic Verified
+            <span
+              className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-950 border ${
+                scoreCount > 0
+                  ? 'text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900'
+                  : 'text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800'
+              }`}
+            >
+              {scoreCount > 0 ? `${scoreCount} Deterministic Scores` : 'No Deterministic Scores'}
             </span>
-            <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
-              Qdrant RAG Verified
+            <span
+              className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-950 border ${
+                ragDocCount > 0
+                  ? 'text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900'
+                  : 'text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-900'
+              }`}
+            >
+              {ragDocCount > 0
+                ? `RAG: ${ragDocCount} Source${ragDocCount === 1 ? '' : 's'}`
+                : 'RAG: No Evidence Retrieved'}
             </span>
           </div>
         </div>
+
+        {agentIssues.length > 0 && (
+          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-900 text-[11px] text-amber-900 dark:text-amber-300 mb-3.5">
+            <div className="flex items-center gap-1.5 font-bold mb-1">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Some agents did not complete. Results below may be incomplete.</span>
+            </div>
+            <ul className="list-disc pl-5 space-y-0.5">
+              {agentIssues.map((issue) => (
+                <li key={issue.label}>
+                  <span className="font-semibold">{issue.label}</span> ({issue.status}): {issue.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="p-2.5 rounded-lg bg-black/5 dark:bg-black/30 border-l-2 border-amber-500 text-[11px] text-slate-600 dark:text-slate-400 mb-3.5">
           {final.disclaimer ||
