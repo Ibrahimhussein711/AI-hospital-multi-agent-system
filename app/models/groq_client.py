@@ -59,6 +59,7 @@ class GroqQwenClient(QwenClient):
                 temperature=temperature,
                 timeout=min(self._settings.groq_timeout_seconds, 15.0),
             )
+            _log_usage("qwen", self._settings.groq_model, completion)
             raw = completion.choices[0].message.content or ""
             if not raw.strip():
                 raise ValueError("Empty response received from Groq API")
@@ -66,6 +67,15 @@ class GroqQwenClient(QwenClient):
         except Exception as exc:
             logger.warning("Groq API unavailable or rate-limited (%s); falling back to deterministic synthesis.", exc)
             return self._fallback.generate(system_prompt, user_prompt, max_tokens=max_tokens, temperature=temperature)
+
+
+def _log_usage(label: str, model: str, completion: Any) -> None:
+    usage = getattr(completion, "usage", None)
+    if usage is not None:
+        logger.info(
+            "Groq %s call (%s): prompt=%s completion=%s total=%s tokens",
+            label, model, usage.prompt_tokens, usage.completion_tokens, usage.total_tokens,
+        )
 
 
 class DemoQwenClient(QwenClient):

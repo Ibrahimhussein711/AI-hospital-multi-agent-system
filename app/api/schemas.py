@@ -40,4 +40,6 @@ class HealthResponse(BaseModel):
     status: str
     demo_mode: bool
     medgemma_backend: str
+    active_agent_model: str | None = None
+    active_synthesis_model: str | None = None
     knowledge_base_documents: int | None = None

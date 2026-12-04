@@ -8,6 +8,7 @@ from app.agents.medical_rag.schemas import MedicalRagResult
 from app.models.groq_client import QwenClient, QwenUnavailableError
 from app.rag.retriever import MedicalRetriever
 from app.schemas.common import AgentResult, ErrorCode, now
+from app.utils.prompt_compaction import compact_documents, compact_reasoning
 
 RAG_SYNTHESIS_SYSTEM_PROMPT = (
     "# TASK: rag_synthesis\n"
@@ -81,5 +82,8 @@ class MedicalRagAgent(BaseAgent):
     def _synthesize(self, reasoning: dict[str, Any], documents: list[dict[str, Any]]) -> str:
         if not documents:
             return "No relevant reference documents were retrieved from the knowledge base for this case."
-        user_prompt = json.dumps({"clinical_reasoning": reasoning, "retrieved_documents": documents}, indent=2)
+        user_prompt = json.dumps({
+            "clinical_reasoning": compact_reasoning(reasoning),
+            "retrieved_documents": compact_documents(documents),
+        })
         return self._qwen.generate(RAG_SYNTHESIS_SYSTEM_PROMPT, user_prompt, max_tokens=300)

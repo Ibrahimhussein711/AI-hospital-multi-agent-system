@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from app.utils.prompt_compaction import compact_eval_result
+
 REASONING_SYSTEM_INSTRUCTIONS = """You are a clinical reasoning support assistant.
 Combine the triage, laboratory, radiology results, and deterministic clinical evaluations below into a structured synthesis.
 
@@ -33,9 +35,9 @@ def build_reasoning_prompt(
         "triage_result": triage_result,
         "lab_result": lab_result,
         "radiology_result": radiology_result,
-        "deterministic_clinical_eval": eval_result,
+        "deterministic_clinical_eval": compact_eval_result(eval_result),
     }
     return (
         f"# TASK: reasoning\n"
-        f"{REASONING_SYSTEM_INSTRUCTIONS}\n\nContext (JSON):\n{json.dumps(context, indent=2)}\n\nJSON response:"
+        f"{REASONING_SYSTEM_INSTRUCTIONS}\n\nContext (JSON):\n{json.dumps(context)}\n\nJSON response:"
     )

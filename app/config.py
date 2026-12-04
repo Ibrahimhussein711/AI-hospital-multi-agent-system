@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     # --- Groq / Qwen (final synthesis) -----------------------------------
     groq_api_key: str | None = None
     groq_model: str = "qwen/qwen3.8-27b"
+    # Optional separate Groq model for the triage/lab/reasoning agents. Groq
+    # rate limits are per model, so splitting the load across two models
+    # roughly doubles the token budget per minute on the free tier.
+    groq_agent_model: str | None = None
     groq_timeout_seconds: float = 30.0
 
     # --- Qdrant / RAG ------------------------------------------------------

@@ -10,6 +10,7 @@ Strictly adheres to:
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict
 from typing import Any
 
@@ -42,6 +43,27 @@ from app.clinical_verification.discordance_detector import (
 from app.clinical_verification.missing_data_engine import (
     evaluate_missing_pathway_data,
 )
+
+
+INFECTION_TERMS = (
+    "fever", "febrile", "chills", "rigors", "infection", "infected", "sepsis", "septic",
+    "pneumonia", "cellulitis", "abscess", "dysuria", "uti", "pyelonephritis",
+    "productive cough", "meningitis", "purulent",
+)
+PE_CONFIRMATION_TERMS = (
+    "filling defect", "ctpa positive", "positive ctpa", "confirmed pe",
+    "confirmed pulmonary embolism", "pe confirmed", "pulmonary embolism confirmed",
+)
+
+
+def _has_term(text: str, *terms: str) -> bool:
+    """Whole-word / whole-phrase match.
+
+    Plain substring checks produced false positives on short clinical
+    abbreviations, e.g. "pe" inside "hypertension" awarded +3 Wells points
+    ("PE most likely diagnosis") to every hypertensive patient.
+    """
+    return any(re.search(rf"\b{re.escape(t)}\b", text) for t in terms)
 
 
 def run_clinical_pathway_evaluation(
@@ -125,10 +147,10 @@ def run_clinical_pathway_evaluation(
     # 1. ACS Pathway Scoring (HEART Score)
     if is_acs:
         ecg_text = patient_data.get("free_text_notes", "") or ""
-        history_pts = 2 if any(k in sym_text for k in ["crushing", "diaphoresis", "radiation"]) else (1 if "chest pain" in sym_text else 0)
+        history_pts = 2 if any(k in sym_text for k in ["crushing", "diaphoresis", "sweating", "radiation", "radiating"]) else (1 if "chest pain" in sym_text else 0)
         ecg_pts = 2 if "st elevation" in ecg_text.lower() or "st depression" in ecg_text.lower() else (1 if "t-wave" in ecg_text.lower() or "repolarization" in ecg_text.lower() else 0)
         risk_factors_count = sum(1 for rf in ["hypertension", "diabetes", "smoking", "hyperlipidemia", "family history", "obesity"] if rf in sym_text)
-        risk_pts = 2 if (risk_factors_count >= 3 or "cad" in sym_text or "stent" in sym_text) else (1 if (1 <= risk_factors_count <= 2) else 0)
+        risk_pts = 2 if (risk_factors_count >= 3 or _has_term(sym_text, "cad", "coronary artery disease") or "stent" in sym_text) else (1 if (1 <= risk_factors_count <= 2) else 0)
 
         heart_in = HeartScoreInput(
             history_score=history_pts,
@@ -143,9 +165,10 @@ def run_clinical_pathway_evaluation(
 
     # 2. PE Pathway Scoring (Wells, PERC, YEARS, Age-Adjusted D-Dimer, 2026 AHA Categories)
     if is_pe:
+        pe_named = _has_term(sym_text, "pe", "pulmonary embolism", "embolism")
         wells_in = WellsPEInput(
             dvt_clinical_signs="dvt" in sym_text or "calf pain" in sym_text or "leg swelling" in sym_text,
-            pe_most_likely_or_equal="pe" in sym_text or "embolism" in sym_text,
+            pe_most_likely_or_equal=pe_named,
             heart_rate=hr,
             immobilization_or_surgery="surgery" in sym_text or "immobil" in sym_text or "bed rest" in sym_text,
             previous_dvt_pe="history of pe" in sym_text or "history of dvt" in sym_text or "prior pe" in sym_text,
@@ -164,7 +187,7 @@ def run_clinical_pathway_evaluation(
             hemoptysis="hemoptysis" in sym_text,
             recent_surgery_or_trauma="surgery" in sym_text or "trauma" in sym_text,
             prior_dvt_pe="history of pe" in sym_text or "prior dvt" in sym_text,
-            hormone_or_estrogen_use="estrogen" in sym_text or "oral contraceptive" in sym_text or "hrt" in sym_text,
+            hormone_or_estrogen_use="estrogen" in sym_text or "oral contraceptive" in sym_text or _has_term(sym_text, "hrt", "ocp"),
             pretest_probability=wells_res.three_tier_category,
         )
         perc_res = evaluate_perc_rule(perc_in)
@@ -174,7 +197,7 @@ def run_clinical_pathway_evaluation(
         years_res = evaluate_years_algorithm(
             dvt_signs="dvt" in sym_text or "calf" in sym_text,
             hemoptysis="hemoptysis" in sym_text,
-            pe_most_likely="pe" in sym_text or "embolism" in sym_text,
+            pe_most_likely=pe_named,
             d_dimer_value_feu=ddimer_val,
         )
         scores["years_algorithm"] = asdict(years_res)
@@ -193,7 +216,22 @@ def run_clinical_pathway_evaluation(
             rv_dysfunction_echo_or_ct=has_rv_strain,
             troponin_or_bnp_elevated=has_pos_biomarker,
         )
-        scores["aha_2026_pe_category"] = asdict(pe_cat)
+        pe_category = asdict(pe_cat)
+        # AHA/ACC severity categories (and their anticoagulation/reperfusion
+        # management) apply to CONFIRMED acute PE. When PE is only suspected
+        # (e.g. dyspnea in an obvious ACS presentation) the category must be
+        # shown as provisional, not as a treatment instruction.
+        confirm_text = f"{sym_text} {(patient_data.get('free_text_notes') or '').lower()} {str(rad_findings).lower()}"
+        pe_confirmed = _has_term(confirm_text, *PE_CONFIRMATION_TERMS)
+        pe_category["pe_confirmed"] = pe_confirmed
+        if not pe_confirmed:
+            pe_category["title"] = f"{pe_category['title']} (provisional: applies only if acute PE is confirmed)"
+            pe_category["clinical_management"] = (
+                "PE is suspected, not confirmed. Complete the diagnostic pathway first "
+                "(Wells/PERC/YEARS, D-dimer or CTPA). If acute PE is confirmed: "
+                + pe_category["clinical_management"]
+            )
+        scores["aha_2026_pe_category"] = pe_category
 
     # 3. Sepsis Pathway Scoring (qSOFA, SIRS, NEWS2, Sepsis-3, Septic Shock)
     if is_sepsis or temp is not None:
@@ -224,8 +262,14 @@ def run_clinical_pathway_evaluation(
             )
             scores["news2"] = asdict(news_res)
 
+        # Infection must be supported by actual signs, not assumed because a
+        # temperature was recorded (previously hard-coded to True, so every
+        # patient with vitals was labelled "infection suspected").
+        abnormal_temp = temp is not None and (temp >= 38.0 or temp < 36.0)
+        abnormal_wbc = wbc_val is not None and (wbc_val > 12.0 or wbc_val < 4.0)
+        infection_suspected = _has_term(sym_text, *INFECTION_TERMS) or abnormal_temp or abnormal_wbc
         sepsis3_res = evaluate_sepsis3_criteria(
-            suspected_or_documented_infection=True,
+            suspected_or_documented_infection=infection_suspected,
             acute_sofa_increase_ge_2=(lactate_val is not None and lactate_val >= 2.0) or (sbp is not None and sbp < 90),
             acute_clinical_organ_failure=(lactate_val is not None and lactate_val >= 2.0),
             organ_failure_markers=[f"Lactate {lactate_val} mmol/L"] if lactate_val else [],

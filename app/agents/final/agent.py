@@ -35,7 +35,7 @@ class FinalAgent(BaseAgent):
         user_prompt = build_final_prompt(patient_data, clinical_reasoning, rag_context)
 
         try:
-            raw_text = self._client.generate(FINAL_SYSTEM_PROMPT, user_prompt, max_tokens=800)
+            raw_text = self._client.generate(FINAL_SYSTEM_PROMPT, user_prompt, max_tokens=1200)
             raw = extract_json(raw_text)
             result = FinalSummary.model_validate(raw)
         except Exception as exc:

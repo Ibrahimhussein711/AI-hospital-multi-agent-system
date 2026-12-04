@@ -64,3 +64,29 @@ def test_api_key_enforced_when_configured(monkeypatch, settings):
     resp_ok = c.get("/api/v1/health", headers={"X-API-Key": "secret123"})
     assert resp_ok.status_code == 200
     get_settings.cache_clear()
+
+
+def test_health_reports_active_models(client):
+    body = client.get("/api/v1/health").json()
+    # Tests run without a Groq key, so the active clients are the demo ones
+    # even if a backend name is configured.
+    assert body["active_agent_model"] == "medgemma-demo-heuristic"
+    assert body["active_synthesis_model"] == "qwen-demo-template"
+
+
+def test_knowledge_base_upload_rejects_oversized_file(client):
+    from app.api.routes import MAX_KB_UPLOAD_BYTES
+
+    big = b"a" * (MAX_KB_UPLOAD_BYTES + 1)
+    resp = client.post(
+        "/api/v1/knowledge-base/documents/upload",
+        files={"file": ("too_big.md", big, "text/markdown")},
+    )
+    assert resp.status_code == 413
+
+
+def test_demo_summary_does_not_claim_radiology_without_image(client):
+    payload = {"patient": {"age": 40, "symptoms": ["chest pain"], "has_imaging": False}}
+    body = client.post("/api/v1/cases", json=payload).json()
+    findings = body["clinical_reasoning"]["data"]["key_findings"]
+    assert not any("Radiology findings incorporated" in f for f in findings)

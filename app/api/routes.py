@@ -20,6 +20,10 @@ logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_api_key)])
 
+# Knowledge-base uploads are read fully into memory and written to disk, so
+# cap their size to keep a single request from exhausting memory/disk.
+MAX_KB_UPLOAD_BYTES = 10 * 1024 * 1024
+
 
 @router.get("/health", response_model=HealthResponse, tags=["system"])
 def health(settings: Settings = Depends(get_settings), workflow: ClinicalWorkflow = Depends(get_workflow)) -> HealthResponse:
@@ -27,10 +31,15 @@ def health(settings: Settings = Depends(get_settings), workflow: ClinicalWorkflo
         kb_size = workflow.rag_agent._retriever.knowledge_base_size()  # noqa: SLF001 - read-only diagnostic
     except Exception:  # noqa: BLE001
         kb_size = None
+    # `medgemma_backend` is only the configured value; the active clients
+    # show what is really used (e.g. "medgemma-demo-heuristic" when the
+    # configured backend is "groq" but no GROQ_API_KEY is set).
     return HealthResponse(
         status="ok",
         demo_mode=settings.demo_mode,
         medgemma_backend=settings.medgemma_backend,
+        active_agent_model=getattr(workflow.triage_agent._client, "name", None),  # noqa: SLF001
+        active_synthesis_model=getattr(workflow.final_agent._client, "name", None),  # noqa: SLF001
         knowledge_base_documents=kb_size,
     )
 
@@ -188,7 +197,14 @@ async def upload_knowledge_base_document(
     if not target.is_relative_to(kb_dir):
         raise HTTPException(status_code=400, detail="Invalid filename")
 
-    content = await file.read()
+    content = await file.read(MAX_KB_UPLOAD_BYTES + 1)
+    if len(content) > MAX_KB_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File too large. Maximum size is {MAX_KB_UPLOAD_BYTES // (1024 * 1024)} MB.",
+        )
+    if not content.strip():
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     target.write_bytes(content)
 
     from app.rag.ingestion import ingest_path
