@@ -134,7 +134,13 @@ def run_clinical_pathway_evaluation(
 
     # Radiology extraction
     rad_data = (radiology_result or {}).get("data") or {}
-    rad_findings = rad_data.get("findings") or rad_data.get("impression") or ""
+    raw_findings = rad_data.get("findings")
+    if isinstance(raw_findings, list):
+        findings_str = " ".join(str(x) for x in raw_findings)
+    else:
+        findings_str = str(raw_findings or "")
+    impression_str = str(rad_data.get("impression") or "")
+    rad_findings = f"{findings_str} {impression_str}".strip()
     rad_modality = patient_data.get("imaging_modality")
 
     # Detect suspected pathways

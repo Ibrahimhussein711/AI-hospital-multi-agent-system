@@ -29,7 +29,7 @@ from app.agents.triage.agent import TriageAgent
 from app.config import Settings, get_settings
 from app.logging_config import get_logger
 from app.models.groq_client import build_qwen_client
-from app.models.medgemma import build_medgemma_client
+from app.models.medgemma import build_medgemma_client, build_radiology_vision_client
 from app.rag.retriever import MedicalRetriever
 from app.schemas.clinical_state import ClinicalState
 
@@ -72,6 +72,7 @@ class ClinicalWorkflow:
     def __init__(self, settings: Settings | None = None):
         self._settings = settings or get_settings()
         medgemma = build_medgemma_client(self._settings)
+        radiology_vision = build_radiology_vision_client(self._settings)
         qwen = build_qwen_client(self._settings)
         retriever = MedicalRetriever(self._settings)
 
@@ -80,7 +81,7 @@ class ClinicalWorkflow:
 
         self.triage_agent = TriageAgent(medgemma, retries, backoff)
         self.lab_agent = LabAgent(medgemma, retries, backoff)
-        self.radiology_agent = RadiologyAgent(medgemma, retries, backoff)
+        self.radiology_agent = RadiologyAgent(medgemma, retries, backoff, vision_client=radiology_vision)
         self.reasoning_agent = ClinicalReasoningAgent(medgemma, retries, backoff)
         self.rag_agent = MedicalRagAgent(retriever, qwen, retries, backoff)
         self.final_agent = FinalAgent(qwen, retries, backoff)

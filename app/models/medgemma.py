@@ -41,10 +41,22 @@ class MedGemmaClient(ABC):
     """Common interface every backend implements."""
 
     name: str = "medgemma"
+    supports_vision: bool = False
 
     @abstractmethod
     def generate(self, prompt: str, *, max_tokens: int = 512, temperature: float = 0.2) -> str:
         """Return raw model text for `prompt`. Raise MedGemmaUnavailableError on failure."""
+
+    def generate_with_image(
+        self,
+        prompt: str,
+        image_bytes: bytes,
+        *,
+        max_tokens: int = 512,
+        temperature: float = 0.2,
+    ) -> str:
+        """Generate text grounded in image pixel bytes (falls back to text-only if unsupported)."""
+        return self.generate(prompt, max_tokens=max_tokens, temperature=temperature)
 
     def generate_json(self, prompt: str, *, max_tokens: int = 512, temperature: float = 0.1) -> dict[str, Any]:
         """Generate text and best-effort parse it as JSON.
@@ -296,15 +308,20 @@ class HuggingFaceApiMedGemmaClient(MedGemmaClient):
 
 
 class OllamaMedGemmaClient(MedGemmaClient):
-    """Calls a locally-running Ollama server (useful for CPU-only laptops)."""
+    """Calls a locally-running Ollama server (supports multimodal MedGemma vision)."""
 
     name = "medgemma-ollama"
+    supports_vision = True
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, model: str | None = None, timeout: float | None = None):
         import httpx
 
         self._settings = settings
-        self._client = httpx.Client(base_url=settings.ollama_base_url, timeout=settings.medgemma_timeout_seconds)
+        self._model = model or settings.ollama_radiology_model or settings.medgemma_model_id
+        self._client = httpx.Client(
+            base_url=settings.ollama_base_url,
+            timeout=timeout or settings.medgemma_timeout_seconds,
+        )
 
     def generate(self, prompt: str, *, max_tokens: int = 512, temperature: float = 0.2) -> str:
         import httpx
@@ -313,7 +330,7 @@ class OllamaMedGemmaClient(MedGemmaClient):
             resp = self._client.post(
                 "/api/generate",
                 json={
-                    "model": self._settings.medgemma_model_id,
+                    "model": self._model,
                     "prompt": prompt,
                     "stream": False,
                     "options": {"num_predict": max_tokens, "temperature": temperature},
@@ -325,6 +342,45 @@ class OllamaMedGemmaClient(MedGemmaClient):
         except httpx.HTTPError as exc:
             raise MedGemmaUnavailableError(f"Ollama request failed: {exc}") from exc
         return resp.json().get("response", "")
+
+    def generate_with_image(
+        self,
+        prompt: str,
+        image_bytes: bytes,
+        *,
+        max_tokens: int = 512,
+        temperature: float = 0.2,
+    ) -> str:
+        import base64
+        import httpx
+
+        encoded = base64.b64encode(image_bytes).decode("ascii")
+        try:
+            resp = self._client.post(
+                "/api/chat",
+                json={
+                    "model": self._model,
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": prompt,
+                            "images": [encoded],
+                        }
+                    ],
+                    "stream": False,
+                    "options": {"num_predict": max_tokens, "temperature": temperature},
+                },
+            )
+            resp.raise_for_status()
+        except httpx.TimeoutException as exc:
+            raise MedGemmaUnavailableError("Ollama vision request timed out.") from exc
+        except httpx.HTTPError as exc:
+            raise MedGemmaUnavailableError(f"Ollama vision request failed: {exc}") from exc
+
+        content = (resp.json().get("message") or {}).get("content", "")
+        if not content:
+            raise ValueError("Ollama returned an empty vision response.")
+        return content
 
 
 class GroqMedGemmaClient(MedGemmaClient):
@@ -426,3 +482,14 @@ def build_medgemma_client(settings: Settings) -> MedGemmaClient:
         logger.warning("Falling back to demo MedGemma backend: %s", exc)
         return DemoMedGemmaClient()
     return DemoMedGemmaClient()
+
+
+def build_radiology_vision_client(settings: Settings) -> MedGemmaClient | None:
+    """Return a multimodal vision client (Ollama medgemma:4b) when not in offline demo mode."""
+    if settings.demo_mode and settings.medgemma_backend == "demo":
+        return None
+    return OllamaMedGemmaClient(
+        settings,
+        model=settings.ollama_radiology_model,
+        timeout=settings.medgemma_vision_timeout_seconds,
+    )
