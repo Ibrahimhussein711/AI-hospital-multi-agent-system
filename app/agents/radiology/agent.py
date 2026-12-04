@@ -129,7 +129,7 @@ class RadiologyAgent(BaseAgent):
         )
         if vision_target is not None and getattr(vision_target, "supports_vision", False):
             try:
-                raw = vision_target.generate_with_image(vision_prompt, image_bytes)
+                raw = vision_target.generate_with_image(vision_prompt, image_bytes, max_tokens=300)
                 parsed = _parse_json_object(raw)
                 if parsed is not None:
                     model_label = getattr(vision_target, "_model", None)

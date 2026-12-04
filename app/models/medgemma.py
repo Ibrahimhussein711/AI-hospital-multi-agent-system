@@ -426,16 +426,20 @@ class GroqMedGemmaClient(MedGemmaClient):
             "Do not include any Markdown fences, extra conversational text, or explanations outside the JSON."
         )
         try:
-            completion = self._client.chat.completions.create(
-                model=self._model,
-                messages=[
+            kwargs: dict[str, Any] = {
+                "model": self._model,
+                "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
                 ],
-                max_tokens=max_tokens,
-                temperature=temperature,
-                timeout=self._settings.groq_timeout_seconds,
-            )
+                "max_tokens": max(max_tokens, 2048) if self._model.startswith("openai/gpt-oss") else max_tokens,
+                "temperature": temperature,
+                "timeout": self._settings.groq_timeout_seconds,
+            }
+            if self._model.startswith("openai/gpt-oss"):
+                kwargs["reasoning_effort"] = "low"
+                kwargs["response_format"] = {"type": "json_object"}
+            completion = self._client.chat.completions.create(**kwargs)
             from app.models.groq_client import _log_usage
 
             _log_usage("agent", self._model, completion)
