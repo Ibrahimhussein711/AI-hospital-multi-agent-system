@@ -89,6 +89,109 @@ const PRESETS = [
       imaging_modality: '',
     },
   },
+  {
+    id: 'pneumonia_cxr',
+    title: 'Pneumonia (Chest X-Ray)',
+    sub: 'Fever, Cough & Consolidation',
+    icon: '🩻',
+    hasImage: true,
+    data: {
+      age: 58,
+      sex: 'male',
+      duration: '3 days',
+      symptoms: ['High fever and rigors', 'Productive cough with purulent sputum', 'Right-sided pleuritic chest pain', 'Shortness of breath'],
+      vitals: { hr: 112, bp: '112/70', spo2: 90, temp: 38.9, rr: 24 },
+      history: 'COPD, 30 pack-year smoking history',
+      meds: 'Tiotropium inhaler',
+      notes: 'Decreased breath sounds and dullness to percussion at right lung base.',
+      labs: [
+        { test: 'White Blood Cell', value: 16.4, unit: '10^3/uL' },
+        { test: 'CRP', value: 142.0, unit: 'mg/L' },
+        { test: 'Lactate', value: 2.1, unit: 'mmol/L' },
+      ],
+      has_imaging: true,
+      imaging_modality: 'chest_xray',
+      sampleImageUrl: '/samples/pneumonia_cxr.jpg',
+      sampleImageName: 'pneumonia_cxr.jpg',
+      sampleImageType: 'image/jpeg',
+    },
+  },
+  {
+    id: 'pe_ctpa',
+    title: 'Massive PE (CTPA Scan)',
+    sub: 'CT Angiography + Hypotension',
+    icon: '🫁',
+    hasImage: true,
+    data: {
+      age: 54,
+      sex: 'female',
+      duration: '2 hours',
+      symptoms: ['Acute severe dyspnea', 'Pleuritic chest pain', 'Syncope'],
+      vitals: { hr: 128, bp: '88/56', spo2: 88, temp: 37.1, rr: 28 },
+      history: 'Recent knee arthroplasty 10 days ago',
+      meds: 'None',
+      notes: 'CTPA ordered and attached. Suspected RV strain and saddle pulmonary embolism.',
+      labs: [
+        { test: 'D-Dimer', value: 4200, unit: 'ng/mL' },
+        { test: 'Troponin I', value: 0.18, unit: 'ng/mL' },
+        { test: 'Lactate', value: 3.4, unit: 'mmol/L' },
+      ],
+      has_imaging: true,
+      imaging_modality: 'ct',
+      sampleImageUrl: '/samples/pe_ctpa.jpg',
+      sampleImageName: 'pe_ctpa.jpg',
+      sampleImageType: 'image/jpeg',
+    },
+  },
+  {
+    id: 'pneumothorax_cxr',
+    title: 'Pneumothorax (Chest X-Ray)',
+    sub: 'Sudden Chest Pain & Absent Sounds',
+    icon: '🚨',
+    hasImage: true,
+    data: {
+      age: 26,
+      sex: 'male',
+      duration: '45 minutes, sudden onset',
+      symptoms: ['Sudden sharp unilateral chest pain', 'Severe shortness of breath', 'Tachycardia'],
+      vitals: { hr: 122, bp: '102/68', spo2: 89, temp: 36.8, rr: 28 },
+      history: 'Tall thin build, tobacco smoker',
+      meds: 'None',
+      notes: 'Absent breath sounds and hyperresonance over affected hemithorax.',
+      labs: [],
+      has_imaging: true,
+      imaging_modality: 'chest_xray',
+      sampleImageUrl: '/samples/pneumothorax_cxr.png',
+      sampleImageName: 'pneumothorax_cxr.png',
+      sampleImageType: 'image/png',
+    },
+  },
+  {
+    id: 'stroke_ct',
+    title: 'Hemorrhagic Stroke (Head CT)',
+    sub: 'Slurred Speech & Weakness',
+    icon: '🧠',
+    hasImage: true,
+    data: {
+      age: 68,
+      sex: 'male',
+      duration: '1 hour, sudden onset',
+      symptoms: ['Sudden severe headache', 'Facial droop', 'Slurred speech', 'Left-sided weakness'],
+      vitals: { hr: 92, bp: '198/110', spo2: 96, temp: 37.0, rr: 18 },
+      history: 'Uncontrolled Hypertension, Atrial Fibrillation',
+      meds: 'Warfarin 5mg',
+      notes: 'GCS 13. Non-contrast Head CT attached.',
+      labs: [
+        { test: 'Platelets', value: 210, unit: '10^3/uL' },
+        { test: 'Glucose', value: 148, unit: 'mg/dL' },
+      ],
+      has_imaging: true,
+      imaging_modality: 'ct',
+      sampleImageUrl: '/samples/stroke_ct_head.jpg',
+      sampleImageName: 'stroke_ct_head.jpg',
+      sampleImageType: 'image/jpeg',
+    },
+  },
 ];
 
 export default function PresetsBar({ onSelectPreset }) {
@@ -111,8 +214,15 @@ export default function PresetsBar({ onSelectPreset }) {
         >
           <span className="text-base group-hover:scale-110 transition-transform duration-200">{p.icon}</span>
           <div className="text-left">
-            <div className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-rose-700 dark:group-hover:text-rose-400 transition-colors">
-              {p.title}
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-rose-700 dark:group-hover:text-rose-400 transition-colors">
+                {p.title}
+              </span>
+              {p.hasImage && (
+                <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                  IMG
+                </span>
+              )}
             </div>
             <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
               {p.sub}

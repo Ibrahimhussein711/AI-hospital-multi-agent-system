@@ -400,10 +400,25 @@ export default function PatientForm({
             <input
               type="file"
               accept="image/png,image/jpeg"
-              onChange={(e) => setFormData({ ...formData, imageFile: e.target.files[0] })}
+              onChange={(e) => setFormData({ ...formData, imageFile: e.target.files[0] || null })}
               className="w-full min-w-0 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-rose-50 dark:file:bg-rose-950/60 file:text-rose-700 dark:file:text-rose-400 hover:file:bg-rose-100"
             />
           </div>
+
+          {formData.imageFile && (
+            <div className="mt-2 flex items-center justify-between px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300">
+              <span className="font-mono truncate">
+                Attached: {formData.imageFile.name} ({Math.round(formData.imageFile.size / 1024)} KB)
+              </span>
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, imageFile: null })}
+                className="ml-2 text-[11px] font-bold text-rose-700 dark:text-rose-400 hover:underline"
+              >
+                Clear
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Submit Actions */}

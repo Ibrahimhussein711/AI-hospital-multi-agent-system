@@ -92,17 +92,34 @@ export default function App() {
     }));
   };
 
-  const handleSelectPreset = (presetData) => {
+  const handleSelectPreset = async (presetData) => {
+    const { sampleImageUrl, sampleImageName, sampleImageType, ...cleanData } = presetData;
     setFormData({
       ...INITIAL_FORM,
-      ...presetData,
-      vitals: { ...presetData.vitals },
-      labs: [...presetData.labs],
-      symptoms: [...presetData.symptoms],
+      ...cleanData,
+      vitals: { ...cleanData.vitals },
+      labs: [...cleanData.labs],
+      symptoms: [...cleanData.symptoms],
+      imageFile: null,
     });
     setStages({});
     setFinalState(null);
     setErrorMessage('');
+
+    if (sampleImageUrl) {
+      try {
+        const resp = await fetch(sampleImageUrl);
+        if (resp.ok) {
+          const blob = await resp.blob();
+          const file = new File([blob], sampleImageName || 'sample.jpg', {
+            type: sampleImageType || blob.type || 'image/jpeg',
+          });
+          setFormData((prev) => ({ ...prev, imageFile: file, has_imaging: true }));
+        }
+      } catch (err) {
+        console.warn('Could not load preset sample image:', err);
+      }
+    }
   };
 
   const runAnalysis = async () => {
