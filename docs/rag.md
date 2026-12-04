@@ -32,11 +32,20 @@ query (from Clinical Reasoning) → embed → Qdrant search (top-k) → Qwen syn
 
 ## Knowledge base
 
-`data/knowledge_base/sample_clinical_notes.md` ships as a small,
-**original, synthetic, illustrative** set of notes so the pipeline is
-demonstrable out of the box. It is explicitly **not** a substitute for
-real, licensed clinical guidelines (e.g. UpToDate, institutional
-protocols) — replace it before any non-demo use.
+`data/knowledge_base/` ships a curated set of **summaries** covering ACS, PE,
+sepsis, risk scores, laboratory references, radiology, reporting templates,
+and CDS safety/governance. Each entry is tracked in
+`00_Source_Register/source_register.json` with its title, organisation,
+version, source URL, and SHA-256.
+
+These are educational/demo summaries, **not** the publishers' full text and
+**not** a substitute for licensed point-of-care resources or institutional
+protocols. Verify them against the original source before any clinical use.
+
+The RAG store is populated automatically at API startup when it is empty, or
+manually with `python scripts/ingest_kb.py`. The API uses
+`data/qdrant_local`; `python demo.py` uses `data/qdrant_local_demo` so the CLI
+can run while the server is running.
 
 ## Ingesting your own documents
 

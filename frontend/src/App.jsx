@@ -6,6 +6,7 @@ import PatientForm from './components/PatientForm.jsx';
 import ResultsPanel from './components/ResultsPanel.jsx';
 import KnowledgeBaseModal from './components/KnowledgeBaseModal.jsx';
 import SplashScreen from './components/SplashScreen.jsx';
+import { apiFetch } from './api.js';
 
 const INITIAL_FORM = {
   age: '',
@@ -58,7 +59,7 @@ export default function App() {
     let isMounted = true;
     async function checkHealth() {
       try {
-        const res = await fetch('/api/v1/health');
+        const res = await apiFetch('/api/v1/health');
         if (res.ok) {
           const data = await res.json();
           if (isMounted) setHealth(data);
@@ -165,7 +166,9 @@ export default function App() {
           value: l.value !== '' && l.value !== null ? parseFloat(l.value) : null,
           unit: l.unit || null,
         })),
-      has_imaging: !!formData.imageFile || !!formData.imaging_modality,
+      // A modality without an attached file is not an image review; the
+      // radiology agent correctly reports "no imaging provided" in that case.
+      has_imaging: !!formData.imageFile,
       imaging_modality: formData.imaging_modality || null,
       free_text_notes: formData.notes || null,
     };
@@ -176,7 +179,7 @@ export default function App() {
         form.append('patient', JSON.stringify(patientPayload));
         form.append('image', formData.imageFile);
 
-        const resp = await fetch('/api/v1/cases/with-image', { method: 'POST', body: form });
+        const resp = await apiFetch('/api/v1/cases/with-image', { method: 'POST', body: form });
         if (!resp.ok) throw new Error(`Server returned HTTP ${resp.status}`);
         const body = await resp.json();
 
@@ -194,7 +197,7 @@ export default function App() {
         });
         setFinalState(body);
       } else {
-        const resp = await fetch('/api/v1/cases/stream', {
+        const resp = await apiFetch('/api/v1/cases/stream', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ patient: patientPayload }),
@@ -324,6 +327,14 @@ export default function App() {
         isOpen={isKBOpen}
         onClose={() => setIsKBOpen(false)}
       />
+
+      <footer className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pb-8 text-center">
+        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-500">
+          Investigational clinical decision-support prototype — not a medical device and not a
+          substitute for licensed physician judgement. Knowledge-base entries are curated
+          educational summaries; always verify against the original publisher before clinical use.
+        </p>
+      </footer>
     </div>
   );
 }

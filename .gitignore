@@ -16,6 +16,7 @@ frontend/.vite/
 
 # Local vector DB data
 data/qdrant_local/
+data/qdrant_local_demo/
 
 # OS and temp files
 .DS_Store

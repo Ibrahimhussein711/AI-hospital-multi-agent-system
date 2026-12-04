@@ -403,7 +403,9 @@ class GroqMedGemmaClient(MedGemmaClient):
             raise MedGemmaUnavailableError("`groq` package is not installed.") from exc
 
         self._settings = settings
-        self._client = Groq(api_key=settings.groq_api_key)
+        # Match GroqQwenClient: fail fast and let the demo fallback take over
+        # instead of sleeping through the SDK's default retry/backoff cycle.
+        self._client = Groq(api_key=settings.groq_api_key, max_retries=0)
         self._fallback = DemoMedGemmaClient()
         self._model = settings.groq_agent_model or settings.groq_model
         # Per-thread record of whether the latest call fell back to the demo
@@ -491,8 +493,15 @@ def build_medgemma_client(settings: Settings) -> MedGemmaClient:
 
 
 def build_radiology_vision_client(settings: Settings) -> MedGemmaClient | None:
-    """Return a multimodal vision client (Ollama medgemma:4b) when not in offline demo mode."""
-    if settings.demo_mode and settings.medgemma_backend == "demo":
+    """Return a multimodal vision client (Ollama medgemma:4b) for real runs.
+
+    Demo mode always stays fully offline: an image upload must not block on a
+    local Ollama server that may not be running. Real image understanding is
+    currently provided by Ollama MedGemma vision; configure
+    ``OLLAMA_BASE_URL`` and pull ``OLLAMA_RADIOLOGY_MODEL`` before setting
+    ``DEMO_MODE=false``.
+    """
+    if settings.demo_mode:
         return None
     return OllamaMedGemmaClient(
         settings,

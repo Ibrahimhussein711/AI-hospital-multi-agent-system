@@ -137,6 +137,16 @@ async def _request_id_middleware(request: Request, call_next):
 # deployment behind multiple workers should use a shared store (e.g. Redis)
 # instead — noted in docs/architecture.md.
 _request_log: dict[str, deque] = defaultdict(deque)
+_MAX_TRACKED_CLIENTS = 2048
+
+
+def _prune_rate_limit_state(now: float) -> None:
+    """Drop idle client keys so a long-running process does not grow forever."""
+    if len(_request_log) < _MAX_TRACKED_CLIENTS:
+        return
+    stale = [key for key, entries in _request_log.items() if not entries or now - entries[-1] > 60]
+    for key in stale:
+        _request_log.pop(key, None)
 
 
 async def _rate_limit_middleware(request: Request, call_next):
@@ -147,6 +157,7 @@ async def _rate_limit_middleware(request: Request, call_next):
 
     client_key = request.client.host if request.client else "unknown"
     now = time.time()
+    _prune_rate_limit_state(now)
     window = _request_log[client_key]
     while window and now - window[0] > 60:
         window.popleft()

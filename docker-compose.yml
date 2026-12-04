@@ -19,12 +19,17 @@ services:
     build: .
     ports:
       - "8000:8000"
+    # Optional: docker compose reads `.env` for interpolation automatically,
+    # so a fresh clone works without creating one. Keep this optional block so
+    # users can still drop extra settings into `.env` and have them forwarded.
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - ENVIRONMENT=development
-      - DEMO_MODE=${DEMO_MODE:-false}
-      - MEDGEMMA_BACKEND=${MEDGEMMA_BACKEND:-groq}
+      - DEMO_MODE=${DEMO_MODE:-true}
+      - MEDGEMMA_BACKEND=${MEDGEMMA_BACKEND:-demo}
+      - API_KEY=${API_KEY:-}
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - GROQ_MODEL=${GROQ_MODEL:-qwen/qwen3.8-27b}
       - GROQ_AGENT_MODEL=${GROQ_AGENT_MODEL:-openai/gpt-oss-120b}

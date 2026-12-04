@@ -11,9 +11,11 @@ the command works with no GPU, credentials, or network access.
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 from app.config import get_settings
 from app.graph.workflow import ClinicalWorkflow
+from app.rag.ingestion import ingest_path
 from app.schemas.clinical_state import PatientInput, new_state
 
 BAR = "=" * 68
@@ -154,8 +156,21 @@ def main() -> None:
                 "huggingface_api, or ollama) and its credentials to be configured."
             )
         settings = settings.model_copy(update={"demo_mode": False})
+    elif not settings.qdrant_url:
+        # Embedded Qdrant takes an exclusive file lock, so the CLI demo cannot
+        # share the API server's local store. Use a separate demo store and
+        # populate it on first run, so `python demo.py` works while the server
+        # is running too.
+        demo_store = Path(settings.qdrant_local_path).parent / "qdrant_local_demo"
+        settings = settings.model_copy(update={"qdrant_local_path": str(demo_store)})
 
     workflow = ClinicalWorkflow(settings)
+    if not settings.qdrant_url and workflow.rag_agent._retriever.knowledge_base_size() == 0:  # noqa: SLF001
+        kb_dir = Path(__file__).resolve().parent / "data" / "knowledge_base"
+        if kb_dir.exists():
+            print(f"Populating demo knowledge base from {kb_dir} (first run)...")
+            ingest_path(kb_dir, settings)
+
     patient = make_demo_patient()
 
     print_header("real" if args.real else "demo")
