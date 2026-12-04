@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_radiology_model: str = "medgemma:4b"
     medgemma_timeout_seconds: float = 30.0
-    medgemma_vision_timeout_seconds: float = 120.0
+    medgemma_vision_timeout_seconds: float = 240.0
 
     # --- Groq / Qwen (final synthesis) -----------------------------------
     groq_api_key: str | None = None

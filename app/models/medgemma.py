@@ -333,6 +333,7 @@ class OllamaMedGemmaClient(MedGemmaClient):
                     "model": self._model,
                     "prompt": prompt,
                     "stream": False,
+                    "keep_alive": "30m",
                     "options": {"num_predict": max_tokens, "temperature": temperature},
                 },
             )
@@ -368,6 +369,7 @@ class OllamaMedGemmaClient(MedGemmaClient):
                         }
                     ],
                     "stream": False,
+                    "keep_alive": "30m",
                     "options": {"num_predict": max_tokens, "temperature": temperature},
                 },
             )
