@@ -50,7 +50,7 @@ def test_submit_case_rejects_invalid_payload(client):
     assert resp.status_code == 422
 
 
-def test_api_key_enforced_when_configured(monkeypatch, settings):
+def test_api_key_protects_routes_but_not_health(monkeypatch, settings):
     monkeypatch.setenv("API_KEY", "secret123")
     get_settings.cache_clear()
     get_workflow.cache_clear()
@@ -58,10 +58,16 @@ def test_api_key_enforced_when_configured(monkeypatch, settings):
 
     app = create_app()
     c = TestClient(app)
-    resp = c.get("/api/v1/health")
-    assert resp.status_code == 401
 
-    resp_ok = c.get("/api/v1/health", headers={"X-API-Key": "secret123"})
+    # Health stays public for container probes and the dashboard status poll.
+    assert c.get("/api/v1/health").status_code == 200
+
+    # Every other API route requires the key.
+    assert c.get("/api/v1/knowledge-base/documents").status_code == 401
+    resp_ok = c.get(
+        "/api/v1/knowledge-base/documents",
+        headers={"X-API-Key": "secret123"},
+    )
     assert resp_ok.status_code == 200
     get_settings.cache_clear()
 

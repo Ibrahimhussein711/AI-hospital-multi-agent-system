@@ -18,7 +18,10 @@ from app.schemas.clinical_state import PatientInput, new_state
 
 logger = get_logger(__name__)
 
-router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_api_key)])
+# `/health` stays public so container health checks and the dashboard's
+# status poll keep working even when API_KEY is configured. Every other
+# route opts into `require_api_key` individually.
+router = APIRouter(prefix="/api/v1")
 
 # Knowledge-base uploads are read fully into memory and written to disk, so
 # cap their size to keep a single request from exhausting memory/disk.
@@ -44,7 +47,7 @@ def health(settings: Settings = Depends(get_settings), workflow: ClinicalWorkflo
     )
 
 
-@router.post("/cases", response_model=CaseResponse, tags=["cases"])
+@router.post("/cases", response_model=CaseResponse, tags=["cases"], dependencies=[Depends(require_api_key)])
 def submit_case(submission: CaseSubmission, workflow: ClinicalWorkflow = Depends(get_workflow)) -> CaseResponse:
     """Run the full pipeline synchronously for a case with no imaging."""
     state = new_state(submission.patient)
@@ -52,7 +55,7 @@ def submit_case(submission: CaseSubmission, workflow: ClinicalWorkflow = Depends
     return _state_to_response(final_state)
 
 
-@router.post("/cases/with-image", response_model=CaseResponse, tags=["cases"])
+@router.post("/cases/with-image", response_model=CaseResponse, tags=["cases"], dependencies=[Depends(require_api_key)])
 async def submit_case_with_image(
     patient: str = Form(..., description="JSON-encoded PatientInput"),
     image: UploadFile = File(...),
@@ -72,7 +75,7 @@ async def submit_case_with_image(
     return _state_to_response(final_state)
 
 
-@router.post("/cases/stream", tags=["cases"])
+@router.post("/cases/stream", tags=["cases"], dependencies=[Depends(require_api_key)])
 async def submit_case_stream(submission: CaseSubmission, workflow: ClinicalWorkflow = Depends(get_workflow)):
     """Server-Sent Events stream of pipeline progress."""
     state = new_state(submission.patient)
@@ -91,7 +94,7 @@ async def submit_case_stream(submission: CaseSubmission, workflow: ClinicalWorkf
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
-@router.get("/knowledge-base/documents", tags=["knowledge_base"])
+@router.get("/knowledge-base/documents", tags=["knowledge_base"], dependencies=[Depends(require_api_key)])
 def list_knowledge_base_documents(
     workflow: ClinicalWorkflow = Depends(get_workflow),
     settings: Settings = Depends(get_settings),
@@ -161,7 +164,7 @@ def list_knowledge_base_documents(
     }
 
 
-@router.get("/knowledge-base/documents/{filename:path}", tags=["knowledge_base"])
+@router.get("/knowledge-base/documents/{filename:path}", tags=["knowledge_base"], dependencies=[Depends(require_api_key)])
 def get_knowledge_base_document(filename: str) -> dict[str, Any]:
     kb_dir = (Path(__file__).resolve().parent.parent.parent / "data" / "knowledge_base").resolve()
     target = (kb_dir / filename).resolve()
@@ -186,7 +189,7 @@ def get_knowledge_base_document(filename: str) -> dict[str, Any]:
     }
 
 
-@router.post("/knowledge-base/documents/upload", tags=["knowledge_base"])
+@router.post("/knowledge-base/documents/upload", tags=["knowledge_base"], dependencies=[Depends(require_api_key)])
 async def upload_knowledge_base_document(
     file: UploadFile = File(...),
     settings: Settings = Depends(get_settings),

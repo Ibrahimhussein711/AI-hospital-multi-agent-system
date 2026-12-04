@@ -41,12 +41,18 @@ No imaging ordered for the case is a valid `success` with
 
 **Demo-mode caveat:** the demo backend does not have pixel access (it's a
 text-only rule engine); `_run_model` in `agent.py` therefore returns a
-conservative, clearly-labeled placeholder finding rather than a fake
-diagnosis. Wiring in a real multimodal model or dedicated CV model is the
-single highest-value next step for realism — see "Extending" below.
+conservative, clearly-labelled placeholder finding rather than a fake
+diagnosis.
 
-**Errors:** `UNSUPPORTED_MEDIA_TYPE` (empty file, over 25MB, wrong content
-type, or unreadable by Pillow), plus the standard model-call errors.
+**Real mode:** when `DEMO_MODE=false`, the agent uses Ollama MedGemma vision
+(`OLLAMA_RADIOLOGY_MODEL`, default `medgemma:4b`) with a 240-second timeout.
+This is currently the only real image-understanding backend. If Ollama is
+unavailable, the agent falls back to the text/demo path and reports the
+failure in `errors` rather than inventing a finding.
+
+**Errors:** `UNSUPPORTED_MEDIA_TYPE` (empty file, over 10MB, wrong content
+type, or unreadable by Pillow), `MODEL_UNAVAILABLE`, `MALFORMED_MODEL_OUTPUT`,
+plus the standard model-call errors.
 
 ## Clinical Reasoning (`app/agents/clinical_reasoning`)
 

@@ -80,11 +80,12 @@ image data" and "unsupported file format," which this makes an explicit,
 tested error path (`UNSUPPORTED_MEDIA_TYPE`) rather than an unhandled
 exception deep in a model call.
 
-## What's intentionally left as a documented placeholder
+## 9. Multimodal radiology via Ollama MedGemma vision
 
-The Radiology agent's demo backend does not have pixel access — it
-returns a clearly-labeled, low-confidence placeholder rather than a
-fabricated finding. This is flagged prominently in `docs/agents.md` and
-in the code itself: it is the single highest-value next step for anyone
-taking this from prototype toward real use (wire in a real multimodal or
-CV model per `docs/setup.md`).
+Image uploads are validated (format, size, content type, Pillow decode) before
+any model call. In real mode, the Radiology agent sends the image to Ollama
+MedGemma vision (`OLLAMA_RADIOLOGY_MODEL`, default `medgemma:4b`) and parses a
+structured finding. Demo mode deliberately does **not** call Ollama: it
+returns a clearly labelled, low-confidence placeholder rather than a
+fabricated finding. This keeps `DEMO_MODE=true` fully offline and prevents a
+240-second vision timeout on machines without Ollama.

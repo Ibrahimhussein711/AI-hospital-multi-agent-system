@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 from app.agents.radiology.agent import RadiologyAgent
-from app.models.medgemma import DemoMedGemmaClient, MedGemmaClient, MedGemmaUnavailableError
+from app.models.medgemma import (
+    DemoMedGemmaClient,
+    MedGemmaClient,
+    MedGemmaUnavailableError,
+    build_radiology_vision_client,
+)
 from app.schemas.common import AgentStatus
 
 TINY_PNG = bytes.fromhex(
@@ -12,6 +17,20 @@ TINY_PNG = bytes.fromhex(
 
 def make_agent() -> RadiologyAgent:
     return RadiologyAgent(DemoMedGemmaClient())
+
+
+def test_demo_mode_never_builds_an_ollama_vision_client(settings):
+    # Regression: demo mode must stay offline even when a real agent backend
+    # (e.g. groq) is configured in .env.
+    demo_settings = settings.model_copy(update={"demo_mode": True, "medgemma_backend": "groq"})
+    assert build_radiology_vision_client(demo_settings) is None
+
+
+def test_real_mode_builds_the_ollama_vision_client(settings):
+    real_settings = settings.model_copy(update={"demo_mode": False, "medgemma_backend": "groq"})
+    client = build_radiology_vision_client(real_settings)
+    assert client is not None
+    assert client.name == "medgemma-ollama"
 
 
 def test_no_imaging_ordered_is_success():
