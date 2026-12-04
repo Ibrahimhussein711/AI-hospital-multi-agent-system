@@ -66,7 +66,9 @@ async def submit_case_with_image(
     patient_obj.has_imaging = True
     image_bytes = await image.read()
     state = new_state(patient_obj, image_bytes=image_bytes, image_content_type=image.content_type)
-    final_state = workflow.run(state)
+    import anyio
+
+    final_state = await anyio.to_thread.run_sync(workflow.run, state)
     return _state_to_response(final_state)
 
 
