@@ -105,3 +105,22 @@ def test_ingestion_after_retriever_is_visible_to_retriever(tmp_path, settings):
 
     assert retriever.knowledge_base_size() == total >= n_chunks
     assert retriever.retrieve("chest pain ECG troponin")
+
+
+def test_ingestion_maps_source_register_provenance(settings):
+    from pathlib import Path
+    kb_dir = Path(__file__).resolve().parent.parent / "data" / "knowledge_base"
+    acs_file = kb_dir / "01_Guidelines" / "ACS" / "acs_acc_aha_2025_guideline.md"
+    n = ingest_path(acs_file, settings)
+    assert n > 0
+    hits = MedicalRetriever(settings).retrieve(
+        "acute coronary syndrome troponin ECG",
+        condition="ACS",
+        allowed_agent="clinical_reasoning_agent",
+        governance_status="approved",
+    )
+    assert hits, "Expected ACS guideline chunks filtered by condition and allowed_agent"
+    meta = hits[0]["metadata"]
+    assert meta["doc_id"] == "ACS_ACC_AHA_2025"
+    assert "ACC/AHA" in meta["issuing_organization"]
+    assert meta["guideline_version"] == "2025.1"

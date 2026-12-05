@@ -33,11 +33,15 @@ def _load_source_register(kb_root: Path) -> dict[str, dict[str, Any]]:
     """Loads source register from 00_Source_Register/source_register.json if present."""
     register_path = kb_root / "00_Source_Register" / "source_register.json"
     if not register_path.is_file():
-        # Check if kb_root is inside data/knowledge_base
-        for parent in [kb_root, kb_root.parent, kb_root.parent.parent]:
-            candidate = parent / "data" / "knowledge_base" / "00_Source_Register" / "source_register.json"
-            if candidate.is_file():
-                register_path = candidate
+        for parent in [kb_root, *kb_root.parents]:
+            for candidate in (
+                parent / "00_Source_Register" / "source_register.json",
+                parent / "data" / "knowledge_base" / "00_Source_Register" / "source_register.json",
+            ):
+                if candidate.is_file():
+                    register_path = candidate
+                    break
+            if register_path.is_file():
                 break
 
     if not register_path.is_file():
@@ -49,9 +53,13 @@ def _load_source_register(kb_root: Path) -> dict[str, dict[str, Any]]:
         registry = {}
         for doc in data.get("documents", []):
             fname = doc.get("file_name", "")
-            doc_id = doc.get("doc_id", "")
+            rel_path = doc.get("relative_path", "")
+            doc_id = doc.get("doc_id") or doc.get("document_id", "")
             if fname:
                 registry[fname] = doc
+            if rel_path:
+                registry[rel_path] = doc
+                registry[Path(rel_path).name] = doc
             if doc_id:
                 registry[doc_id] = doc
         logger.info("Loaded %d documents from source register (%s)", len(data.get("documents", [])), register_path)
@@ -109,19 +117,32 @@ def ingest_path(
 
         # Match with source register entry
         reg_entry = register.get(file.name, {})
+        raw_agents = reg_entry.get("allowed_agents") or ["triage_agent", "clinical_reasoning_agent", "final_synthesis_agent"]
+        agent_aliases = {
+            "triage": "triage_agent",
+            "lab": "lab_agent",
+            "radiology": "radiology_agent",
+            "clinical reasoning": "clinical_reasoning_agent",
+            "final synthesis": "final_synthesis_agent",
+        }
+        allowed_agents = list(dict.fromkeys(
+            [agent_aliases.get(a.strip().lower(), a) for a in raw_agents] + list(raw_agents)
+        ))
+        pub_date = str(reg_entry.get("publication_date", ""))
+        pub_year = reg_entry.get("publication_year") or (int(pub_date[:4]) if pub_date[:4].isdigit() else 2026)
 
         meta = {
             "source": file.name,
-            "doc_id": reg_entry.get("doc_id", file.stem.upper()),
-            "issuing_organization": reg_entry.get("issuing_organization", "Medical Authority"),
-            "publication_year": reg_entry.get("publication_year", 2026),
-            "guideline_version": reg_entry.get("guideline_version", "1.0"),
+            "doc_id": reg_entry.get("doc_id") or reg_entry.get("document_id") or file.stem.upper(),
+            "issuing_organization": reg_entry.get("issuing_organization") or reg_entry.get("organization") or "Medical Authority",
+            "publication_year": pub_year,
+            "guideline_version": reg_entry.get("guideline_version") or reg_entry.get("version") or "1.0",
             "governance_status": reg_entry.get("governance_status", "approved"),
             "condition": reg_entry.get("condition", "General"),
             "document_type": reg_entry.get("document_type", "reference"),
-            "allowed_agents": reg_entry.get("allowed_agents", ["triage_agent", "clinical_reasoning_agent", "final_synthesis_agent"]),
+            "allowed_agents": allowed_agents,
             "source_url": reg_entry.get("source_url", ""),
-            "document_sha256": reg_entry.get("sha256", doc_hash),
+            "document_sha256": reg_entry.get("sha256") or reg_entry.get("file_sha256") or doc_hash,
             "retrieval_date": today_iso,
         }
 

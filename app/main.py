@@ -86,6 +86,10 @@ def create_app() -> FastAPI:
         if assets_dir.exists():
             app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
+        samples_dir = dist_dir / "samples"
+        if samples_dir.exists():
+            app.mount("/samples", StaticFiles(directory=str(samples_dir)), name="samples")
+
         @app.get("/medora-logo-dark.png", include_in_schema=False)
         def serve_logo_dark_png() -> FileResponse:
             logo_path = dist_dir / "medora-logo-dark.png"

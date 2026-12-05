@@ -170,7 +170,7 @@ MEDGEMMA_BACKEND=groq GROQ_API_KEY=... python demo.py --real
 pytest -q
 ```
 
-Expected: **93 passed**. The suite covers graph orchestration, all six agents,
+Expected: **94 passed**. The suite covers graph orchestration, all six agents,
 clinical scores, verification, vector RAG, API endpoints, and regression
 cases.
 
@@ -211,7 +211,7 @@ every push and pull request.
 ├── docs/                        # Architecture, agents, RAG, setup, improvements
 ├── frontend/                    # React/Vite dashboard (dist served by FastAPI)
 ├── scripts/                     # CLI utilities (ingest_kb.py)
-├── tests/                       # 93 unit and integration tests
+├── tests/                       # 94 unit and integration tests
 ├── demo.py                      # End-to-end CLI demo (offline or --real)
 ├── docker-compose.yml           # App + dashboard + standalone Qdrant
 └── requirements.txt
@@ -221,8 +221,13 @@ every push and pull request.
 
 ## Documentation
 
+- [`docs/PROJECT_DOCUMENTATION.md`](docs/PROJECT_DOCUMENTATION.md) — full system overview, repository map, and safety controls.
 - [`docs/architecture.md`](docs/architecture.md) — pipeline, state contract,
   deployment, security, and known limitations.
+- [`docs/SETUP_AND_USAGE.md`](docs/SETUP_AND_USAGE.md) — Docker, local Python, and environment setup.
+- [`docs/TESTING.md`](docs/TESTING.md) — automated test suite and coverage guide.
+- [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) — operational constraints and fallbacks.
+- [`docs/FINAL_ENGINEERING_AUDIT.md`](docs/FINAL_ENGINEERING_AUDIT.md) — comprehensive engineering audit report.
 - [`docs/agents.md`](docs/agents.md) — what each agent does and its error modes.
 - [`docs/rag.md`](docs/rag.md) — retrieval pipeline and knowledge-base
   ingestion.
