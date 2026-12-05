@@ -221,6 +221,7 @@ every push and pull request.
 
 ## Documentation
 
+- **[Graduation Project Documentation (`project_documentation/README.md`)](project_documentation/README.md)** — complete academic documentation, architecture diagrams, E2E screenshots, presentation deck, and verification/delivery reports.
 - [`docs/PROJECT_DOCUMENTATION.md`](docs/PROJECT_DOCUMENTATION.md) — full system overview, repository map, and safety controls.
 - [`docs/architecture.md`](docs/architecture.md) — pipeline, state contract,
   deployment, security, and known limitations.
